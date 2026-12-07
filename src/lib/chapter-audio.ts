@@ -90,9 +90,50 @@ export function nextSleep(timer: SleepTimer, now: number): SleepTimer {
 }
 export const sleepExpired = (timer: SleepTimer, now: number) => !!timer && timer.choice !== "end" && now >= timer.until;
 
-/** Short label for the sleep button: "Sleep", "12 min", "End of chapter". */
+/** Short label for the sleep button: "Sleep", "12 min", "Ch. end" (the button's aria-label spells it out). */
 export function sleepLabel(timer: SleepTimer, now: number) {
   if (!timer) return "Sleep";
-  if (timer.choice === "end") return "End of chapter";
+  if (timer.choice === "end") return "Ch. end";
   return `${Math.max(1, Math.ceil((timer.until - now) / 60_000))} min`;
+}
+
+/** What happens when a chapter finishes: stop (default, so a night's listening does not run through the Gita), play the next one, or play it again. */
+export type EndAction = "stop" | "next" | "repeat";
+export const END_ACTIONS: readonly EndAction[] = ["stop", "next", "repeat"];
+export const END_ACTION_LABELS: Record<EndAction, string> = { stop: "Stop at end", next: "Play next", repeat: "Repeat" };
+export const parseEndAction = (raw: string | null): EndAction => (END_ACTIONS as readonly string[]).includes(raw ?? "") ? raw as EndAction : "stop";
+export const nextEndAction = (action: EndAction): EndAction => END_ACTIONS[(END_ACTIONS.indexOf(action) + 1) % END_ACTIONS.length];
+
+/** The step to take when the current chapter ends. An "end of chapter" sleep timer always stops. */
+export function afterChapter(action: EndAction, hasNext: boolean, sleep: SleepTimer): EndAction {
+  if (sleep?.choice === "end") return "stop";
+  if (action === "next" && !hasNext) return "stop";
+  return action;
+}
+
+/** Seconds over which a sleep timer fades the sound out before stopping, so it does not cut off mid-word. */
+export const SLEEP_FADE_S = 30;
+/**
+ * Volume (0-1) while a sleep timer runs: full until its last 30 seconds, then falling to silence.
+ * A timed sleep fades towards its end time; "end of chapter" fades over the chapter's last 30 seconds.
+ */
+export function sleepVolume(timer: SleepTimer, now: number, secondsLeftInChapter: number): number {
+  if (!timer) return 1;
+  const left = timer.choice === "end" ? secondsLeftInChapter : (timer.until - now) / 1000;
+  if (!Number.isFinite(left) || left >= SLEEP_FADE_S) return 1;
+  return Math.max(0, Math.min(1, left / SLEEP_FADE_S));
+}
+
+/** The now-playing bar on other screens: while playing, and for 10 minutes after the last pause. */
+export const MINI_BAR_IDLE_MS = 10 * 60_000;
+export const miniBarVisible = (playing: boolean, lastActive: number | null, now: number) =>
+  playing || (lastActive !== null && now - lastActive < MINI_BAR_IDLE_MS);
+/** When the bar should next be re-checked (it hides itself after the idle time), or null when nothing will change. */
+export const miniBarHidesAt = (playing: boolean, lastActive: number | null) =>
+  !playing && lastActive !== null ? lastActive + MINI_BAR_IDLE_MS : null;
+
+/** Saved playback speed, or 1× when nothing valid is saved. */
+export function parseRate(raw: string | null, options: readonly number[]): number {
+  const value = Number(raw);
+  return options.includes(value) ? value : 1;
 }

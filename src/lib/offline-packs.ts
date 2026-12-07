@@ -93,3 +93,35 @@ export function fitsInStorage(needed: number, estimate?: { quota?: number; usage
 }
 
 export const formatMB = (bytes: number) => bytes >= 1_000_000_000 ? `${(bytes / 1_000_000_000).toFixed(1)} GB` : `${Math.max(bytes ? 0.1 : 0, bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`;
+
+/** Everything the learning loop needs offline: all text, and the 108 recordings. */
+export const READY_PACKS: readonly PackId[] = ["essentials", "verses108"];
+export type OfflineState = "ready" | "update" | "partial" | "none";
+/**
+ * Whether the app works offline for daily practice: "ready" when all text and the 108 recordings are saved and
+ * current, "update" when they are saved but a release changed some, "partial" when only some are saved.
+ */
+export function offlineState(packs: readonly Pack[], saved: SavedFiles): OfflineState {
+  const statuses = READY_PACKS.map((id) => packs.find((p) => p.id === id)).filter((p): p is Pack => !!p).map((p) => packStatus(p, saved));
+  if (statuses.every((s) => s.complete)) return "ready";
+  if (statuses.every((s) => !s.missing.length)) return "update";
+  return statuses.some((s) => s.savedCount) ? "partial" : "none";
+}
+
+/**
+ * Time left for a download from recent progress samples ([ms, bytes]); null until there are at least 5 seconds of
+ * samples and the speed is above zero (an estimate from one burst is noise).
+ */
+export function secondsLeft(samples: readonly (readonly [number, number])[], bytesLeft: number): number | null {
+  if (samples.length < 2 || bytesLeft <= 0) return null;
+  const [t0, b0] = samples[0], [t1, b1] = samples[samples.length - 1];
+  if (t1 - t0 < 5000 || b1 <= b0) return null;
+  return bytesLeft / ((b1 - b0) / ((t1 - t0) / 1000));
+}
+
+/** "3 min", "1 h 5 min", "under a minute". */
+export function formatTimeLeft(seconds: number) {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return "under a minute";
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+}

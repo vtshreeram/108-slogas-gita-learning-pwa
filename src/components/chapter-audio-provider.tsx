@@ -5,7 +5,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { savedChapterAudio, savedChapterUrls } from "@/lib/chapter-audio-cache";
-import { CHAPTER_AUDIO, chapterAudioUrl, neighbour, nextSleep, parsePositions, resumeAt, sleepExpired, withPosition, type ChapterAudio, type Positions, type SleepTimer } from "@/lib/chapter-audio";
+import { CHAPTER_AUDIO, chapterAudioUrl, neighbour, nextSleep, parsePositions, resumeAt, sleepExpired, withPosition, type ChapterAudio, type Positions, type SleepTimer, afterChapter, nextEndAction, parseEndAction, parseRate, sleepVolume, type EndAction } from "@/lib/chapter-audio";
 import { SPEED_OPTIONS, cycleOption } from "@/lib/audio-playback";
 import { claimAudioFocus, onAudioFocus, releaseAudioFocus, removeMediaPlayer, setMediaPlayback, setMediaPosition, updateMediaPlayer } from "@/lib/audio-focus";
 import { useLearningSession } from "@/components/learning-provider";
@@ -38,6 +38,11 @@ type ChapterAudioContextValue = {
   ready: boolean;
   /** The learner can continue chapter audio from other screens. */
   engaged: boolean;
+  /** When chapter audio last played or was paused (ms), for hiding the now-playing bar after a while. */
+  lastActive: number | null;
+  /** What happens when a chapter finishes: stop (default), next, repeat. */
+  endAction: EndAction;
+  cycleEndAction: () => void;
   view: ChapterView;
   setView: (view: ChapterView) => void;
   toggle: () => void;
@@ -74,12 +79,16 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
   const [sleep, setSleep] = useState<SleepTimer>(null);
   const [ready, setReady] = useState(false);
   const [engaged, setEngaged] = useState(false);
+  const [lastActive, setLastActive] = useState<number | null>(null);
+  const [endAction, setEndAction] = useState<EndAction>("stop");
   /** Recordings saved in the Offline library (full URLs), and the current chapter's saved copy as an object URL. */
   const [savedUrls, setSavedUrls] = useState<ReadonlySet<string>>(new Set());
   const prepared = useRef<{ key: string; url: string } | null>(null);
   const positionsKey = uid ? `gita-chapter-audio-v1:${uid}` : null;
   const lastKey = uid ? `gita-chapter-audio-last:${uid}` : null;
   const miniPlayerKey = uid ? `gita-chapter-audio-mini:${uid}` : null;
+  const endKey = uid ? `gita-chapter-audio-end:${uid}` : null;
+  const rateKey = uid ? `gita-chapter-audio-rate:${uid}` : null;
 
   // Per account: restore the last chapter and every saved position; signing out stops playback.
   useEffect(() => {
@@ -98,9 +107,14 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
     setPositions(positionsRef.current);
     const found = chapters.find((c) => c.chapter === Number(readStore(lastKey))) ?? chapters[0];
     setChapter(found); setDuration(found?.seconds ?? 0); setPosition(found ? resumeAt(positionsRef.current, found.chapter) : 0);
-    setEngaged(readStore(miniPlayerKey) === "1");
+    // The bar's flag holds when chapter audio was last active ("1" from older versions counts as now).
+    const mini = readStore(miniPlayerKey);
+    setEngaged(Boolean(mini));
+    setLastActive(mini === "1" ? Date.now() : Number(mini) || null);
+    if (endKey) setEndAction(parseEndAction(readStore(endKey)));
+    if (rateKey) setRate(parseRate(readStore(rateKey), SPEED_OPTIONS));
     setReady(true);
-  }, [positionsKey, lastKey, miniPlayerKey, chapters]);
+  }, [positionsKey, lastKey, miniPlayerKey, endKey, rateKey, chapters]);
   useEffect(() => () => removeMediaPlayer("chapter"), []);
 
   // Know which chapters are saved; re-check whenever the Offline library changes something.
@@ -199,11 +213,26 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
   }, [chapter, pause, persist, play]);
   const toggle = useCallback(() => { if (playing || loading) pause(); else void play(); }, [playing, loading, pause, play]);
   const dismiss = useCallback(() => {
-    pause(); setEngaged(false); setSleep(null);
+    pause(); setEngaged(false); setSleep(null); setLastActive(null);
     if (miniPlayerKey) writeStore(miniPlayerKey, "");
     releaseAudioFocus("chapter");
   }, [miniPlayerKey, pause]);
-  const cycleRate = useCallback(() => setRate((r) => cycleOption(SPEED_OPTIONS, r)), []);
+  const cycleRate = useCallback(() => setRate((r) => {
+    const next = cycleOption(SPEED_OPTIONS, r);
+    if (rateKey) writeStore(rateKey, String(next));
+    return next;
+  }), [rateKey]);
+  const cycleEndAction = useCallback(() => setEndAction((a) => {
+    const next = nextEndAction(a);
+    if (endKey) writeStore(endKey, next);
+    return next;
+  }), [endKey]);
+  /** Remember when chapter audio was last active, for the now-playing bar on other screens. */
+  const markActive = useCallback(() => {
+    const now = Date.now();
+    setLastActive(now);
+    if (miniPlayerKey) writeStore(miniPlayerKey, String(now));
+  }, [miniPlayerKey]);
   const cycleSleep = useCallback(() => setSleep((s) => nextSleep(s, Date.now())), []);
   const prev = neighbour(chapters, chapter?.chapter ?? 0, -1);
   const next = neighbour(chapters, chapter?.chapter ?? 0, 1);
@@ -248,9 +277,9 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
   }, [chapter, prev, next, play, pause, choose, seek]);
 
   const value = useMemo<ChapterAudioContextValue>(() => ({
-    chapters, chapter, prev, next, positions, playing, loading, position, duration, rate, error, sleep, ready, engaged, view,
+    chapters, chapter, prev, next, positions, playing, loading, position, duration, rate, error, sleep, ready, engaged, view, lastActive, endAction, cycleEndAction,
     setView, toggle, seek, choose, cycleRate, cycleSleep, dismiss,
-  }), [chapters, chapter, prev, next, positions, playing, loading, position, duration, rate, error, sleep, ready, engaged, view, toggle, seek, choose, cycleRate, cycleSleep, dismiss]);
+  }), [chapters, chapter, prev, next, positions, playing, loading, position, duration, rate, error, sleep, ready, engaged, view, lastActive, endAction, cycleEndAction, toggle, seek, choose, cycleRate, cycleSleep, dismiss]);
 
   // The shared <audio> comes after the page, so a screen's own player stays its first audio element.
   return <ChapterAudioContext.Provider value={value}>
@@ -277,7 +306,7 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
         if (audio.paused || !track) return;
         claimAudioFocus("chapter"); setMediaPlayback("chapter", "playing"); chapterPosition(audio);
         if (lastKey) writeStore(lastKey, String(track.chapter));
-        if (miniPlayerKey) writeStore(miniPlayerKey, "1");
+        markActive();
       }}
       onPause={(e) => {
         const audio = e.currentTarget;
@@ -286,20 +315,29 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
         if (!audio.ended && loaded.current) setSleep((s) => (s?.choice === "end" ? s : null));
         if (audio.currentTime) persist(audio.currentTime, audio.duration);
         chapterPosition(audio);
+        if (!audio.ended) markActive();
+        audio.volume = 1; // a sleep fade must not leave the next Play quiet
       }}
       onTimeUpdate={(e) => {
         const t = e.currentTarget.currentTime;
         setPosition(t);
         if (Math.abs(t - lastSaved.current) >= SAVE_EVERY_S) { lastSaved.current = t; persist(t, e.currentTarget.duration); }
+        // Sleep timer: fade out over its last 30 seconds, then stop. (iOS Safari ignores volume and simply stops.)
+        const audio = e.currentTarget;
+        const fade = sleepVolume(sleep, Date.now(), (audio.duration || duration) - t);
+        if (audio.volume !== fade) audio.volume = fade;
         if (sleepExpired(sleep, Date.now())) pause();
       }}
       onDurationChange={(e) => { if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration); chapterPosition(e.currentTarget); }}
       onEnded={() => {
         persist(duration, duration);
-        if (next && sleep?.choice !== "end") { choose(next, true); return; }
-        setSleep(null); setPlaying(false); setLoading(false);
-        if (!next) setPosition(0);
+        const step = afterChapter(endAction, Boolean(next), sleep);
+        if (step === "next" && next) { choose(next, true); return; }
+        if (step === "repeat") { const a = audioRef.current; if (a) { a.currentTime = 0; void a.play().catch(() => {}); } return; }
+        setSleep(null); setPlaying(false); setLoading(false); setPosition(0);
+        if (audioRef.current) audioRef.current.volume = 1;
         if (miniPlayerKey) writeStore(miniPlayerKey, "");
+        setEngaged(false); setLastActive(null);
         releaseAudioFocus("chapter");
       }}
       onError={(e) => { if (!e.currentTarget.hasAttribute("src")) return; setPlaying(false); setLoading(false); setMediaPlayback("chapter", "paused"); setError(navigator.onLine ? "This chapter could not be loaded. Check your connection and try again." : "You are offline and this chapter is not saved on this device. Save chapters in the Offline library (Profile) to play them without internet."); }} />}
