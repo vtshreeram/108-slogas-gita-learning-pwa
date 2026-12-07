@@ -1,19 +1,30 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertCircle, Loader2, Pause, Play, SkipForward, X } from "lucide-react";
 import { useChapterAudio } from "@/components/chapter-audio-provider";
 import { ChapterArt } from "@/components/chapter-art";
 import { formatTime } from "@/lib/audio-playback";
+import { miniBarHidesAt, miniBarVisible } from "@/lib/chapter-audio";
 
-/** "Now playing" bar: on the chapter list always, elsewhere once a chapter was started, stacked above the verse player. */
+/** "Now playing" bar: on the chapter list always; elsewhere while a chapter plays and for 10 minutes after it was paused. Stacked above the verse player. */
 export function ChapterMiniPlayer() {
-  const { chapter, next, playing, loading, error, position, duration, ready, engaged, view, setView, toggle, choose, dismiss } = useChapterAudio();
+  const { chapter, next, playing, loading, error, position, duration, ready, engaged, lastActive, view, setView, toggle, choose, dismiss } = useChapterAudio();
   const pathname = usePathname();
   const router = useRouter();
   const ref = useRef<HTMLElement | null>(null);
   const onChapters = pathname === "/chapters";
-  const visible = ready && !!chapter && (onChapters ? view === "list" : engaged);
+  const active = playing || loading;
+  const [now, setNow] = useState(() => Date.now());
+  // Hide itself once a paused chapter has been idle for 10 minutes.
+  useEffect(() => {
+    const hidesAt = miniBarHidesAt(active, lastActive);
+    if (hidesAt === null) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, hidesAt - Date.now()) + 50);
+    return () => clearTimeout(timer);
+  }, [active, lastActive]);
+  useEffect(() => { setNow(Date.now()); }, [active, lastActive]);
+  const visible = ready && !!chapter && (onChapters ? view === "list" : engaged && miniBarVisible(active, lastActive, now));
 
   useEffect(() => {
     const bar = ref.current;

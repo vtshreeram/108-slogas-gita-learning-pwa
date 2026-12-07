@@ -6,7 +6,7 @@ import sizes from "@/data/audio-sizes.json";
 import { SHLOKAS } from "../shlokas";
 import { VERSE_INDEX } from "../verse-index";
 import { CHAPTER_AUDIO } from "../chapter-audio";
-import { buildPacks, bytesNeeded, fitsInStorage, formatMB, packStatus, textItems, toDownload, type Pack } from "../offline-packs";
+import { buildPacks, bytesNeeded, fitsInStorage, formatMB, formatTimeLeft, offlineState, packStatus, secondsLeft, textItems, toDownload, type Pack } from "../offline-packs";
 
 const packs = buildPacks({ important: SHLOKAS.map((s) => s.reference), all: VERSE_INDEX.map((v) => v.reference), sizes, base: "https://audio.test" });
 const byId = (id: string) => packs.find((p) => p.id === id)!;
@@ -58,5 +58,26 @@ describe("offline packs", () => {
     expect(formatMB(5_400_000)).toBe("5.4 MB");
     expect(formatMB(144_000_000)).toBe("144 MB");
     expect(formatMB(1_500_000_000)).toBe("1.5 GB");
+  });
+});
+
+describe("offline readiness and time left", () => {
+  const all108 = (bytesOf: (url: string, expected: number) => number) => new Map(byId("verses108").items.map((i) => [i.url, bytesOf(i.url, i.bytes!)]));
+  const text = new Map(textItems().map((i) => [i.url, 0]));
+  it("is ready only when all text and the 108 recordings are saved and current", () => {
+    expect(offlineState(packs, new Map())).toBe("none");
+    expect(offlineState(packs, text)).toBe("partial");
+    expect(offlineState(packs, new Map([...text, ...all108((_, b) => b)]))).toBe("ready");
+    expect(offlineState(packs, new Map([...text, ...all108((u, b) => u.endsWith("/2.47.mp3") ? b + 1 : b)]))).toBe("update");
+    const missingOne = all108((_, b) => b); missingOne.delete("/audio/2.47.mp3");
+    expect(offlineState(packs, new Map([...text, ...missingOne]))).toBe("partial");
+  });
+  it("estimates time left only from at least 5 seconds of progress", () => {
+    expect(secondsLeft([[0, 0], [2000, 1000]], 5000)).toBeNull();
+    expect(secondsLeft([[0, 0], [10_000, 1_000_000]], 3_000_000)).toBe(30);
+    expect(secondsLeft([[0, 500], [10_000, 500]], 100)).toBeNull();
+    expect(formatTimeLeft(20)).toBe("under a minute");
+    expect(formatTimeLeft(185)).toBe("3 min");
+    expect(formatTimeLeft(3900)).toBe("1 h 5 min");
   });
 });

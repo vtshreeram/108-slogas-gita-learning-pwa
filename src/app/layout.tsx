@@ -14,6 +14,7 @@ import { DevTools } from "@/components/dev-tools";
 import { ErrorReporter } from "@/components/error-reporter";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PwaUpdates } from "@/components/pwa-updates";
+import { OfflineIndicators } from "@/components/offline-progress";
 import { LearningProvider } from "@/components/learning-provider";
 import { ChapterAudioProvider } from "@/components/chapter-audio-provider";
 import { ThemeColor } from "@/components/theme-color";
@@ -95,6 +96,7 @@ export default function RootLayout({
           <a className="skip-link" href="#main-content">Skip to content</a>
           <LearningProvider>
             <PwaUpdates />
+            <OfflineIndicators />
             <ChapterAudioProvider>{children}</ChapterAudioProvider>
           </LearningProvider>
           <DevTools />

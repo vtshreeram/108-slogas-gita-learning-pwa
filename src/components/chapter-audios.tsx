@@ -1,7 +1,7 @@
 "use client";
 import { useState, type CSSProperties } from "react";
-import { AlertCircle, AudioLines, BookOpen, Info, ChevronRight, Gauge, ListMusic, Loader2, Moon, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward } from "lucide-react";
-import { chapterProgress, formatLength, resumeAt, sleepLabel } from "@/lib/chapter-audio";
+import { AlertCircle, AudioLines, BookOpen, CircleStop, Info, ListEnd, Repeat1, ChevronRight, Gauge, ListMusic, Loader2, Moon, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward } from "lucide-react";
+import { chapterProgress, formatLength, resumeAt, sleepLabel, END_ACTION_LABELS } from "@/lib/chapter-audio";
 import { formatTime } from "@/lib/audio-playback";
 import { SKIP_S, useChapterAudio } from "@/components/chapter-audio-provider";
 import { ChapterArt } from "@/components/chapter-art";
@@ -14,7 +14,7 @@ import { DialogCard } from "@/components/dialog-card";
 export function ChapterAudios() {
   const audio = useChapterAudio();
   const [briefFor, setBriefFor] = useState<number | null>(null);
-  const { chapters, chapter, prev, next, positions, playing, loading, position, duration, rate, error, sleep, ready, view, setView, toggle, seek, choose, cycleRate, cycleSleep } = audio;
+  const { chapters, chapter, prev, next, positions, playing, loading, position, duration, rate, error, sleep, ready, view, setView, toggle, seek, choose, cycleRate, cycleSleep, endAction, cycleEndAction } = audio;
   if (!chapter) return <main id="main-content" className="inner-page"><p className="study-muted p-6 text-center text-sm" role="status">No chapter audio is available yet.</p></main>;
   const pct = duration ? Math.min(100, (position / duration) * 100) : 0;
   const busy = playing || loading;
@@ -45,7 +45,11 @@ export function ChapterAudios() {
       {error && <p className="text-center text-sm" role="alert">{error}</p>}
       <div className="chapter-actions">
         <button className="chapter-action" onClick={cycleRate} aria-label={`Playback speed ${rate}x`}><Gauge className="h-4 w-4" aria-hidden="true" />{rate}x</button>
-        <button className="chapter-action" onClick={cycleSleep} aria-pressed={!!sleep} aria-label={sleep ? `Sleep timer: ${sleepLabel(sleep, Date.now())}. Tap to change` : "Sleep timer off. Tap to set"}><Moon className="h-4 w-4" aria-hidden="true" />{sleepLabel(sleep, Date.now())}</button>
+        <button className="chapter-action" onClick={cycleSleep} aria-pressed={!!sleep} aria-label={sleep ? `Sleep timer: ${sleep.choice === "end" ? "stop at the end of this chapter" : sleepLabel(sleep, Date.now())}. Tap to change` : "Sleep timer off. Tap to set"}><Moon className="h-4 w-4" aria-hidden="true" />{sleepLabel(sleep, Date.now())}</button>
+        <button className="chapter-action" onClick={cycleEndAction} aria-label={`When the chapter ends: ${END_ACTION_LABELS[endAction]}. Tap to change`}>
+          {endAction === "stop" ? <CircleStop className="h-4 w-4" aria-hidden="true" /> : endAction === "next" ? <ListEnd className="h-4 w-4" aria-hidden="true" /> : <Repeat1 className="h-4 w-4" aria-hidden="true" />}
+          {endAction === "stop" ? "Stop" : endAction === "next" ? "Next" : "Repeat"}
+        </button>
         <button className="chapter-action" onClick={() => document.getElementById("chapter-brief")?.scrollIntoView({ behavior: "smooth", block: "start" })} aria-label="Read the chapter brief"><BookOpen className="h-4 w-4" aria-hidden="true" />Brief</button>
       </div>
       {next ? <button className="chapter-up-next" onClick={() => choose(next, busy)}>

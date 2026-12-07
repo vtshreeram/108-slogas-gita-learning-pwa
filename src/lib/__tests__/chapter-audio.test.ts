@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildChapters, neighbour, parsePositions, withPosition, resumeAt, formatLength, chapterAudioUrl, chapterProgress, nextSleep, sleepExpired, sleepLabel } from "@/lib/chapter-audio";
+import { buildChapters, neighbour, parsePositions, withPosition, resumeAt, formatLength, chapterAudioUrl, chapterProgress, nextSleep, sleepExpired, sleepLabel, END_ACTIONS, MINI_BAR_IDLE_MS, afterChapter, miniBarHidesAt, miniBarVisible, nextEndAction, parseEndAction, parseRate, sleepVolume } from "@/lib/chapter-audio";
 
 const measured = [{ chapter: 2, key: "chapter-02.mp3", seconds: 100, bytes: 1 }, { chapter: 1, key: "chapter-01.mp3", seconds: 50, bytes: 1 }, { chapter: 99, key: "x.mp3", seconds: 1, bytes: 1 }];
 
@@ -75,8 +75,58 @@ describe("sleep timer", () => {
   });
   it("labels the remaining time", () => {
     expect(sleepLabel(null, 0)).toBe("Sleep");
-    expect(sleepLabel({ choice: "end" }, 0)).toBe("End of chapter");
+    expect(sleepLabel({ choice: "end" }, 0)).toBe("Ch. end");
     expect(sleepLabel({ choice: 15, until: 14 * 60_000 + 1 }, 0)).toBe("15 min");
     expect(sleepLabel({ choice: 15, until: 10 }, 9)).toBe("1 min");
+  });
+});
+
+
+describe("what happens when a chapter ends", () => {
+  it("stops by default, and cycles Stop → Play next → Repeat", () => {
+    expect(parseEndAction(null)).toBe("stop");
+    expect(parseEndAction("junk")).toBe("stop");
+    expect(parseEndAction("repeat")).toBe("repeat");
+    expect(END_ACTIONS.map(nextEndAction)).toEqual(["next", "repeat", "stop"]);
+  });
+  it("plays the next chapter only when asked and one exists; an end-of-chapter sleep timer always stops", () => {
+    expect(afterChapter("stop", true, null)).toBe("stop");
+    expect(afterChapter("next", true, null)).toBe("next");
+    expect(afterChapter("next", false, null)).toBe("stop");
+    expect(afterChapter("repeat", false, null)).toBe("repeat");
+    expect(afterChapter("next", true, { choice: "end" })).toBe("stop");
+    expect(afterChapter("repeat", true, { choice: "end" })).toBe("stop");
+    expect(afterChapter("next", true, { choice: 15, until: 0 })).toBe("next");
+  });
+});
+
+describe("sleep timer fade", () => {
+  it("keeps full volume, then fades over the last 30 seconds", () => {
+    expect(sleepVolume(null, 0, 5)).toBe(1);
+    expect(sleepVolume({ choice: 15, until: 100_000 }, 0, 5)).toBe(1);
+    expect(sleepVolume({ choice: 15, until: 100_000 }, 85_000, 999)).toBeCloseTo(0.5);
+    expect(sleepVolume({ choice: 15, until: 100_000 }, 101_000, 999)).toBe(0);
+    expect(sleepVolume({ choice: "end" }, 0, 300)).toBe(1);
+    expect(sleepVolume({ choice: "end" }, 0, 6)).toBeCloseTo(0.2);
+  });
+});
+
+describe("now-playing bar", () => {
+  it("shows while playing and for 10 minutes after a pause, then hides", () => {
+    expect(miniBarVisible(true, null, 0)).toBe(true);
+    expect(miniBarVisible(false, null, 0)).toBe(false);
+    expect(miniBarVisible(false, 1000, 1000 + MINI_BAR_IDLE_MS - 1)).toBe(true);
+    expect(miniBarVisible(false, 1000, 1000 + MINI_BAR_IDLE_MS)).toBe(false);
+    expect(miniBarHidesAt(false, 1000)).toBe(1000 + MINI_BAR_IDLE_MS);
+    expect(miniBarHidesAt(true, 1000)).toBeNull();
+  });
+});
+
+describe("saved playback speed", () => {
+  it("restores a valid speed and falls back to 1×", () => {
+    const options = [0.5, 0.75, 1, 1.25, 1.5];
+    expect(parseRate("0.75", options)).toBe(0.75);
+    expect(parseRate("3", options)).toBe(1);
+    expect(parseRate(null, options)).toBe(1);
   });
 });
