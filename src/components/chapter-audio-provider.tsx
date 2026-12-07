@@ -84,6 +84,8 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
   /** Recordings saved in the Offline library (full URLs), and the current chapter's saved copy as an object URL. */
   const [savedUrls, setSavedUrls] = useState<ReadonlySet<string>>(new Set());
   const prepared = useRef<{ key: string; url: string } | null>(null);
+  /** Set by ✕ (dismiss): the pause that follows must not record activity, or a reload would bring the bar back. */
+  const dismissed = useRef(false);
   const positionsKey = uid ? `gita-chapter-audio-v1:${uid}` : null;
   const lastKey = uid ? `gita-chapter-audio-last:${uid}` : null;
   const miniPlayerKey = uid ? `gita-chapter-audio-mini:${uid}` : null;
@@ -213,6 +215,7 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
   }, [chapter, pause, persist, play]);
   const toggle = useCallback(() => { if (playing || loading) pause(); else void play(); }, [playing, loading, pause, play]);
   const dismiss = useCallback(() => {
+    dismissed.current = true;
     pause(); setEngaged(false); setSleep(null); setLastActive(null);
     if (miniPlayerKey) writeStore(miniPlayerKey, "");
     releaseAudioFocus("chapter");
@@ -306,6 +309,7 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
         if (audio.paused || !track) return;
         claimAudioFocus("chapter"); setMediaPlayback("chapter", "playing"); chapterPosition(audio);
         if (lastKey) writeStore(lastKey, String(track.chapter));
+        dismissed.current = false;
         markActive();
       }}
       onPause={(e) => {
@@ -315,7 +319,8 @@ export function ChapterAudioProvider({ children }: { children: ReactNode }) {
         if (!audio.ended && loaded.current) setSleep((s) => (s?.choice === "end" ? s : null));
         if (audio.currentTime) persist(audio.currentTime, audio.duration);
         chapterPosition(audio);
-        if (!audio.ended) markActive();
+        if (dismissed.current) dismissed.current = false;
+        else if (!audio.ended) markActive();
         audio.volume = 1; // a sleep fade must not leave the next Play quiet
       }}
       onTimeUpdate={(e) => {
