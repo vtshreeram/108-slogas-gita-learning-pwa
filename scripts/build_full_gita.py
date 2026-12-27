@@ -38,6 +38,8 @@ def get(url):
 
 def text_of(fragment):
     fragment = re.sub(r"<br\s*/?>", "\n", fragment)
+    # Each verse of a combined entry (e.g. 1.32-35) is its own block: end its last line there, or it runs into the next.
+    fragment = re.sub(r"</(?:div|p)>", "\n", fragment)
     fragment = re.sub(r"<[^>]+>", "", fragment)
     lines = [re.sub(r"\s+", " ", l).strip() for l in html.unescape(fragment).split("\n")]
     return unicodedata.normalize("NFC", "\n".join(l for l in lines if l))

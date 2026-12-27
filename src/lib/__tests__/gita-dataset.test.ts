@@ -9,6 +9,17 @@ const load = (c: number): GitaVerse[] =>
 const all = Array.from({ length: 18 }, (_, i) => load(i + 1)).flat();
 
 describe("full Gita dataset", () => {
+  it("keeps each line of the transliteration on its own line (no two lines run together)", () => {
+    // Two lines run together ("sukhāni cata ime") read as one line about twice as long as the others.
+    const fused = all.flatMap((v) => {
+      const lines = v.transliteration.split("\n").filter((l) => l.trim());
+      const sorted = lines.map((l) => l.length).sort((a, b) => a - b);
+      const median = sorted[Math.floor((sorted.length - 1) / 2)];
+      return lines.filter((l) => l.length > 1.5 * median).map((l) => `${v.reference}: ${l}`);
+    });
+    expect(fused).toEqual([]);
+  });
+
   it("covers all 18 chapters with no duplicate references or ids", () => {
     expect(new Set(all.map((v) => v.chapter))).toEqual(new Set(Array.from({ length: 18 }, (_, i) => i + 1)));
     expect(new Set(all.map((v) => v.reference)).size).toBe(all.length);

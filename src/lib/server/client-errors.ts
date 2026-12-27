@@ -1,6 +1,13 @@
 import { MAX_REPORT_BYTES, errorReportSchema } from "@/lib/error-report";
+import { clientKey, createRateLimiter, type RateLimiter } from "./rate-limit";
 
 type Log = (line: string) => void;
+
+/**
+ * A page sends at most 5 reports per load, so 20 a minute from one address is already a burst of
+ * reloads; 300 a minute per server instance caps what many addresses together can write to the logs.
+ */
+const limiter = createRateLimiter({ perKey: 20, total: 300, windowMs: 60_000 });
 
 /**
  * Only the app's own pages may file reports. Browsers always state where a POST comes from
@@ -37,11 +44,13 @@ async function readCapped(request: Request, max: number): Promise<string | null>
 }
 
 /**
- * Validates a crash report and writes it as one JSON log line. Always answers quickly with
- * no body: the sender is a beacon that never reads the reply, and a bad report is only dropped.
+ * Validates a crash report and writes it as one JSON log line. Always answers quickly with no body:
+ * the sender is a beacon that never reads the reply, and a bad report is only dropped. Answers 429
+ * once one address, or all of them together, send more than the limiter allows.
  */
-export async function clientErrorResponse(request: Request, log: Log = (line) => console.error(line)) {
+export async function clientErrorResponse(request: Request, log: Log = (line) => console.error(line), limit: RateLimiter = limiter) {
   if (fromAnotherSite(request)) return new Response(null, { status: 403 });
+  if (!limit.take(clientKey(request))) return new Response(null, { status: 429, headers: { "Retry-After": "60" } });
   if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return new Response(null, { status: 415 });
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > MAX_REPORT_BYTES) return new Response(null, { status: 413 });

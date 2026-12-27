@@ -1,0 +1,34 @@
+# Type-check, lint and unit tests on every pull request and on main.
+# The tests also guard the data: verse audio (missing, duplicated or unused files),
+# audio sizes, the verse index, chapter briefs and the transliteration text.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm lint
+      - run: pnpm test
+      # Production dependencies must stay free of known vulnerabilities (build tools are checked by hand).
+      - run: pnpm audit --prod
