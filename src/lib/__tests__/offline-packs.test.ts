@@ -5,10 +5,11 @@ import { buildAudioSizes } from "../../../scripts/build-audio-sizes.mjs";
 import sizes from "@/data/audio-sizes.json";
 import { SHLOKAS } from "../shlokas";
 import { VERSE_INDEX } from "../verse-index";
+import { VERSES_WITHOUT_AUDIO, hasRecording } from "../verse-audio";
 import { CHAPTER_AUDIO } from "../chapter-audio";
 import { buildPacks, bytesNeeded, fitsInStorage, formatMB, formatTimeLeft, offlineState, packStatus, secondsLeft, textItems, toDownload, type Pack } from "../offline-packs";
 
-const packs = buildPacks({ important: SHLOKAS.map((s) => s.reference), all: VERSE_INDEX.map((v) => v.reference), sizes, base: "https://audio.test" });
+const packs = buildPacks({ important: SHLOKAS.map((s) => s.reference), all: VERSE_INDEX.map((v) => v.reference).filter(hasRecording), sizes, base: "https://audio.test" });
 const byId = (id: string) => packs.find((p) => p.id === id)!;
 
 describe("audio sizes", () => {
@@ -23,7 +24,8 @@ describe("offline packs", () => {
     expect(packs.map((p) => p.id).slice(0, 3)).toEqual(["essentials", "verses108", "verses657"]);
     expect(byId("essentials").items).toHaveLength(37); // 18 chapters + 18 purports + search
     expect(byId("verses108").items).toHaveLength(108);
-    expect(byId("verses657").items).toHaveLength(657);
+    expect(byId("verses657").items).toHaveLength(657 - VERSES_WITHOUT_AUDIO.size);
+    expect(byId("verses657").items.every((i) => i.bytes! > 0)).toBe(true);
     expect(packs.filter((p) => p.id.startsWith("chapter-"))).toHaveLength(CHAPTER_AUDIO.length);
     expect(byId("chapter-2").items[0]).toMatchObject({ url: "https://audio.test/chapter-02.mp3", cache: "gita-chapter-audio-v1" });
     expect(byId("verses108").items.every((i) => i.bytes! > 0)).toBe(true);

@@ -39,7 +39,8 @@
 1.43 https://www.youtube.com/watch?v=dc2M_QZzjd4
 1.44 https://www.youtube.com/watch?v=Mn8fbNE57OI
 1.45 https://www.youtube.com/watch?v=GjmCxonlncg
-1.46 https://www.youtube.com/watch?v=5slHHFCo0eU
+# 1.46: no link yet. From 1.20 on, these chapter 1 videos use the 47-verse numbering, so their
+# files were rebuilt in this app's numbering (docs/audio-audit.md); the video above as "1.46" is this app's 1.45.
 2.1 https://www.youtube.com/watch?v=QXUQIZRcr7o
 2.2 https://www.youtube.com/watch?v=-PS66cqUIhc
 2.3 https://www.youtube.com/watch?v=O3ewkE8P3OE
@@ -371,7 +372,7 @@
 13.27 https://www.youtube.com/watch?v=j7Rmm23q0ek
 13.28 https://www.youtube.com/watch?v=0WiHRzBPpcI
 13.29 https://www.youtube.com/watch?v=paX4ik7sdVE
-13.30 https://www.youtube.com/watch?v=YFjgr9oitds
+# 13.30: no link yet; the video listed here before recited 13.26 (docs/audio-audit.md).
 13.31 https://www.youtube.com/watch?v=3qw46Yg-7lQ
 13.32 https://www.youtube.com/watch?v=rni_cbZQ9yo
 13.33 https://www.youtube.com/watch?v=EDMMfbAIi58

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { buildVerseIndex } from "../../../scripts/build-verse-index.mjs";
 import { SHLOKAS } from "../shlokas";
+import { VERSES_WITHOUT_AUDIO, hasRecording } from "../verse-audio";
 import { VERSE_INDEX, VERSES_BY_CHAPTER, hasPurport, indexCovering, indexOfReference } from "../verse-index";
 import type { GitaVerse } from "../gita-verses";
 
@@ -39,7 +40,7 @@ describe("verse index", () => {
 
   it("gives every verse its own recording (two identical files mean one verse plays another's audio)", () => {
     const byHash = new Map<string, string[]>();
-    for (const v of VERSE_INDEX) {
+    for (const v of VERSE_INDEX.filter((v) => hasRecording(v.reference))) {
       const hash = createHash("sha256").update(readFileSync(join(process.cwd(), "public/audio", `${v.reference}.mp3`))).digest("hex");
       byHash.set(hash, [...(byHash.get(hash) ?? []), v.reference]);
     }
@@ -52,8 +53,11 @@ describe("verse index", () => {
     expect(unused).toEqual([]);
   });
 
-  it("has a recording in public/audio for every verse, since the player shows on all of them", () => {
-    const missing = VERSE_INDEX.filter((v) => !existsSync(join(process.cwd(), "public/audio", `${v.reference}.mp3`))).map((v) => v.reference);
-    expect(missing).toEqual([]);
+  it("has a recording in public/audio for every verse, except those listed as having none yet", () => {
+    const has = (reference: string) => existsSync(join(process.cwd(), "public/audio", `${reference}.mp3`));
+    expect(VERSE_INDEX.filter((v) => hasRecording(v.reference) && !has(v.reference)).map((v) => v.reference)).toEqual([]);
+    // A listed verse whose file has arrived must come off the list, or the player would keep hiding it.
+    expect([...VERSES_WITHOUT_AUDIO].filter(has)).toEqual([]);
+    expect([...VERSES_WITHOUT_AUDIO].every((ref) => VERSE_INDEX.some((v) => v.reference === ref && !v.important))).toBe(true);
   });
 });

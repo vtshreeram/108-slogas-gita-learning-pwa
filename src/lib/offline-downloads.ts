@@ -7,6 +7,7 @@
 import sizes from "@/data/audio-sizes.json";
 import { SHLOKAS } from "./shlokas";
 import { VERSE_INDEX } from "./verse-index";
+import { hasRecording } from "./verse-audio";
 import { AUDIO_CACHE, AUDIO_ENCODING } from "./offline-audio";
 import { CHAPTER_AUDIO_CACHE, TEXT_CACHE, buildPacks, bytesNeeded, fitsInStorage, formatMB, packStatus, toDownload, type Pack, type PackId, type PackItem } from "./offline-packs";
 
@@ -23,7 +24,7 @@ export type Snapshot = { ready: boolean; supported: boolean; saved: ReadonlyMap<
 
 let packs: Pack[] | undefined;
 export function allPacks(): Pack[] {
-  return (packs ??= buildPacks({ important: SHLOKAS.map((s) => s.reference), all: VERSE_INDEX.map((v) => v.reference), sizes }));
+  return (packs ??= buildPacks({ important: SHLOKAS.map((s) => s.reference), all: VERSE_INDEX.map((v) => v.reference).filter(hasRecording), sizes }));
 }
 const packById = (id: PackId) => allPacks().find((p) => p.id === id);
 
