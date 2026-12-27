@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SHLOKAS, TOTAL_SHLOKAS, DAILY_TARGET, tamilCredit, TAMIL_TRANSLATION_AUTHOR } from "../shlokas";
+import { SHLOKAS, TOTAL_SHLOKAS, DAILY_TARGET, tamilCredit, TAMIL_TRANSLATION_AUTHOR, TAMIL_RENDERED_AUTHOR } from "../shlokas";
 import sample from "@/data/welcome-verse.json";
 
 describe("shloka dataset", () => {
@@ -75,19 +75,35 @@ describe("shloka dataset", () => {
     }
   });
 
-  it("takes Tamil from the book unless it is flagged, and records the source per verse", () => {
+  it("shows the book's Tamil with its proofreading corrections, and records the source per verse", () => {
     const report = JSON.parse(readFileSync(join(process.cwd(), "scripts/data/tamil-book.json"), "utf8"));
+    const proof = JSON.parse(readFileSync(join(process.cwd(), "scripts/data/tamil-proofread.json"), "utf8"));
     for (const s of SHLOKAS) {
       const r = report[s.reference];
-      expect(s.tamilSource, s.reference).toBe(r.status === "ok" ? "book" : "bharati");
-      expect(s.tamil, s.reference).toBe(r.text);
-      if (s.tamilSource === "book") expect(s.tamil, s.reference).not.toMatch(/[A-Za-z0-9|]/);
+      const p = proof[s.reference];
+      // Every correction was made for the exact imported text.
+      if (p) expect(p.before, s.reference).toBe(r.text);
+      expect(s.tamil, s.reference).toBe(p ? p.after : r.text);
+      expect(s.tamilSource, s.reference).toBe(p?.kind.includes("retranslated") ? "rendered" : r.status === "ok" ? "book" : "bharati");
+      if (s.tamilSource !== "bharati") expect(s.tamil, s.reference).not.toMatch(/[A-Za-z0-9|]/);
+    }
+  });
+
+  it("applies the same proofread Tamil to all 657 verses of the chapter data", () => {
+    const report = JSON.parse(readFileSync(join(process.cwd(), "scripts/data/tamil-book.json"), "utf8"));
+    const proof = JSON.parse(readFileSync(join(process.cwd(), "scripts/data/tamil-proofread.json"), "utf8"));
+    for (let chapter = 1; chapter <= 18; chapter++) {
+      for (const v of JSON.parse(readFileSync(join(process.cwd(), `src/data/gita/chapter-${chapter}.json`), "utf8"))) {
+        const p = proof[v.reference];
+        expect(v.tamil, v.reference).toBe(p ? p.after : report[v.reference].text);
+      }
     }
   });
 
   it("credits each verse's Tamil to the right source", () => {
     expect(tamilCredit({ tamilSource: "book" }).href).toBeUndefined();
     expect(tamilCredit({ tamilSource: "bharati" }).href).toContain("projectmadurai");
+    expect(tamilCredit({ tamilSource: "rendered" }).label).toBe(TAMIL_RENDERED_AUTHOR);
     expect(tamilCredit({}).label).toBe(TAMIL_TRANSLATION_AUTHOR);
   });
 });

@@ -135,6 +135,9 @@ def cmd_build():
         (OUT / f"chapter-{chapter}.json").write_text(json.dumps(entries, ensure_ascii=False, indent=1) + "\n")
     total = sum(len(e) for e in chapters.values())
     print(f"Wrote {len(chapters)} chapter files, {total} entries, {sum(e['important'] for v in chapters.values() for e in v)} important")
+    # Keep the proofread Tamil (scripts/data/tamil-proofread.json) on top of the book text.
+    import subprocess
+    subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "apply_tamil_proofread.py")], check=True)
 
 
 if __name__ == "__main__":

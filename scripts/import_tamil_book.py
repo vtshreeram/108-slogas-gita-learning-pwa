@@ -279,6 +279,9 @@ def main():
             s["tamilSource"] = "book" if result[s["reference"]]["status"] == "ok" else "bharati"
         SHLOKAS_TS.write_text(before + "export const SHLOKAS: Shloka[] = " + json.dumps(shlokas, ensure_ascii=False, indent=2) + ";" + after)
         print("Applied Tamil text to chapter JSON and shlokas.ts")
+        # The OCR text was proofread afterwards; keep those corrections on top of a re-import.
+        import subprocess
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "apply_tamil_proofread.py")], check=True)
 
 
 if __name__ == "__main__":

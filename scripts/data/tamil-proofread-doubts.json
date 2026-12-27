@@ -1,0 +1,234 @@
+[
+ {
+  "reference": "1.37-38",
+  "note": "'பேராசையால் இதயத்தை இழந்த' (lost their hearts to greed) is looser than 'hearts overtaken by greed'; probably the book's own wording, left as is."
+ },
+ {
+  "reference": "1.10",
+  "note": "'பாண்டவ சேனையோ அளவிடக்கூடியதே' says the army (not its strength) is limited; close enough, left."
+ },
+ {
+  "reference": "1.1",
+  "note": "book probably places 'சஞ்ஜயனே' at the end as printed; kept, only added a comma."
+ },
+ {
+  "reference": "2.13",
+  "note": "'தேகத்தை உடையவனின் உடல் ... கடந்துசெல்வதைப் போல' says the body passes through boyhood etc.; English says the embodied soul passes in this body. Likely the book's own wording; left."
+ },
+ {
+  "reference": "2.20",
+  "note": "'தோன்றியவனும் அல்ல, தோன்றுபவனும் அல்ல, தோன்றக்கூடியவனும் அல்ல' renders the Sanskrit rather than 'nor, having once been, does he ever cease to be'; left as the book's rendering."
+ },
+ {
+  "reference": "2.53",
+  "note": "'கவரப்படாத' (not attracted) for 'not disturbed' by the flowery language; left."
+ },
+ {
+  "reference": "2.55",
+  "note": "'pure' (transcendental consciousness) and 'alone' (satisfaction in the self alone) are not explicit in the Tamil; left."
+ },
+ {
+  "reference": "2.21",
+  "note": "'cause anyone to kill' rendered 'கொலை செய்யக் காரணமாவதோ'; 'anyone' not explicit; left."
+ },
+ {
+  "reference": "2.54",
+  "note": "speaker line uses 'அர்ஜுனன் வினவினான்:' (asked) instead of 'கூறினான்:'; kept as the book's wording."
+ },
+ {
+  "reference": "3.1",
+  "note": "'if You think that intelligence is better' rendered as 'if intelligence is better' (என்றால்); 'You think' not expressed. Left as book wording."
+ },
+ {
+  "reference": "3.4",
+  "note": "'merely' (abstaining) not rendered; may be the book's wording. Left."
+ },
+ {
+  "reference": "3.27",
+  "note": "Tamil follows the 1972 edition (bewildered by false ego, அஹங்காரம்) rather than this English (under the three modes). Not a scan error; left."
+ },
+ {
+  "reference": "ALL",
+  "note": "Legacy encoding ெ+ள for ௌ (e.g. பெளதிக) appears across the book text; normalised பெளதிக->பௌதிக and லெளகீக->லௌகீக in ch 3-5. Recommend the same global fix for all chapters (do NOT blanket-replace ெள: தெளிவு etc. are correct)."
+ },
+ {
+  "reference": "3.25,3.26,3.34,3.42",
+  "note": "Mid-sentence ':' treated as scanned ';' and changed to ';'."
+ },
+ {
+  "reference": "4.4",
+  "note": "Speaker line uses அர்ஜுனன் வினவினான் (asked) instead of கூறினான்; correct Tamil, left."
+ },
+ {
+  "reference": "4.22",
+  "note": "'never entangled' rendered பாதிக்கப்படுவதில்லை (not affected) instead of பந்தப்படுவதில்லை; close enough, left."
+ },
+ {
+  "reference": "4.29",
+  "note": "Changed 'நிறுத்தும்' (stopping) to 'அர்ப்பணிக்கும்' (offering) per English; please confirm against the printed book."
+ },
+ {
+  "reference": "5.17",
+  "note": "'misgivings' rendered களங்கங்கள் (taints; Sanskrit kalmaṣa). Left."
+ },
+ {
+  "reference": "5.29",
+  "note": "Tamil follows the 1972 edition ('one in full consciousness of Me ... the enjoyer ... controller ... friend') rather than this English ('The sages ... ultimate purpose ... benefactor'). Not a scan error; left."
+ },
+ {
+  "reference": "5.23",
+  "note": "'giving up this body' rendered உடலை நீக்கும் முன்பு; acceptable, left."
+ },
+ {
+  "reference": "6.13-14",
+  "note": "'நேரடியாக வைத்தமர்ந்து' for 'erect in a straight line' is loose (perhaps 'நேர்கோட்டில் நிமிர்த்தி வைத்து'); left as is."
+ },
+ {
+  "reference": "6.47",
+  "note": "Tamil ends with 'இதுவே எனது அபிப்பிராயம்' and has 'thinks of Me within himself', which are in Prabhupada's English but not in the English shown in the app; left as is."
+ },
+ {
+  "reference": "6.1",
+  "note": "Speaker line spelled 'முழு முதற்கடவுள்' while other verses use 'முழுமுதற் கடவுள்'; same in 6.40. Left as is (spacing only)."
+ },
+ {
+  "reference": "7.6",
+  "note": "'இந்த இரண்டு இயற்கையைச் சேர்ந்தவையே' ('belong to') for 'have their source in these two natures'; close enough, left as is."
+ },
+ {
+  "reference": "7.7",
+  "note": "'கோர்க்கப்பட்டுள்ளது' is the common spelling; the standard form is 'கோக்கப்பட்டுள்ளது'. Left as is."
+ },
+ {
+  "reference": "8.28",
+  "note": "Last sentence ('by devotional service alone he gets all these') is in the book but not in the English shown; left as is."
+ },
+ {
+  "reference": "8.13",
+  "note": "'the supreme combination of letters' is not rendered (book wording); left as is."
+ },
+ {
+  "reference": "9.19",
+  "note": "'நித்தியமும் நானே' for 'I am immortality' (அமரத்துவம்) is the book's wording; left as is."
+ },
+ {
+  "reference": "9.25",
+  "note": "Tamil puts ancestors before ghosts (English order differs); content the same, left as is."
+ },
+ {
+  "reference": "9.34",
+  "note": "Tamil has 'எனது பக்தனாகி' (become My devotee), which is in Prabhupada's English but not in the English shown; left as is."
+ },
+ {
+  "reference": "10.17",
+  "note": "'வேறு எந்த எந்த உருவங்களில்' – 'வேறு' (other) is not in the English and 'எந்தெந்த' is the usual spelling; left unchanged."
+ },
+ {
+  "reference": "10.12-13",
+  "note": "'அறிவித்துள்ளீர்' (have declared) vs English 'are declaring'; left as is."
+ },
+ {
+  "reference": "10.38",
+  "note": "'அடக்கியாளும் முறைகளில்' omits 'lawlessness' (means of suppressing lawlessness); left as book wording."
+ },
+ {
+  "reference": "10.28",
+  "note": "'இனவிருத்தியாளர்களில்' (among procreators) vs 'causes for procreation'; left as book wording."
+ },
+ {
+  "reference": "11.15",
+  "note": "'சிறப்பாக வீற்றிருப்பதை' – 'சிறப்பாக' (splendidly) is not in the English ('assembled'); left as book wording."
+ },
+ {
+  "reference": "11.36",
+  "note": "'சிறப்பாக நடைபெறுகின்றன' (done excellently) vs 'rightly done'; 'சரியாகவே' may be more exact. Left unchanged."
+ },
+ {
+  "reference": "11.39",
+  "note": "Tamil has எமன், வருணன் (Yama, Varuṇa, as in the Sanskrit) where the English says 'supreme controller', 'water'; book wording kept."
+ },
+ {
+  "reference": "11.55",
+  "note": "Tamil adds 'works for Me' and 'makes Me the supreme goal' (from the Sanskrit) which the English summary omits; kept."
+ },
+ {
+  "reference": "11.9",
+  "note": "Speaker spelt ஸஞ்ஜயன் here but சஞ்ஜயன் in 11.50; only 11.35 (சஞ்சயன்) was normalised. Choose one spelling app-wide if desired."
+ },
+ {
+  "reference": "12.6-7",
+  "note": "'எனக்காகத் துறந்து' (renouncing for Me) for 'giving up all their activities unto Me'; 'எனக்கு அர்ப்பணித்து' may be clearer. Left as book wording."
+ },
+ {
+  "reference": "13.21",
+  "note": "English 'cause of all material causes and effects'; Tamil says 'all actions (செயல்களுக்கும்) and effects'. Possibly the book's own wording (kārya-kāraṇa); could be 'எல்லா ஜடக் காரணங்களுக்கும் விளைவுகளுக்கும்'. Left unchanged."
+ },
+ {
+  "reference": "13.1-2",
+  "note": "க்ஞானம்/க்ஞேயம் spelling (vs ஞானம்/ஞேயம் used elsewhere) left as is."
+ },
+ {
+  "reference": "13.5",
+  "note": "'with all reasoning as to cause and effect' rendered loosely ('with cause and effects, very minutely'); left as book wording."
+ },
+ {
+  "reference": "14.22-25",
+  "note": "'renounced all material activities' rendered 'all fruitive activities' (பலன்நோக்குச் செயல்கள்); probably the book's own choice, left."
+ },
+ {
+  "reference": "14.14",
+  "note": "'great sages' rendered உன்னத சாதுக்கள்; left."
+ },
+ {
+  "reference": "15.6",
+  "note": "Tamil includes 'fire' (நெருப்பினாலோ); the English shown omits it but the Sanskrit (pāvakaḥ) and Prabhupada's full translation have it. Left."
+ },
+ {
+  "reference": "15.11",
+  "note": "'ஆன்மீகவாதிகள் ... காண முடியும்' uses nominative instead of ஆன்மீகவாதிகளால்; common usage, left."
+ },
+ {
+  "reference": "15.5",
+  "note": "கெளரவம்/பெளதிக use ெ+ள instead of the single ௌ sign (renders the same in most fonts); left unchanged throughout."
+ },
+ {
+  "reference": "16.11-12",
+  "note": "English 'hundreds of thousands of desires'; Tamil says நூற்றுக்கணக்கான (hundreds). Sanskrit śata = hundred; could be 'நூறாயிரக்கணக்கான'. Only the spelling was fixed."
+ },
+ {
+  "reference": "16.10",
+  "note": "Sentence is split after மயக்கப்பட்டுள்ளனர். (English is one sentence); meaning intact, left."
+ },
+ {
+  "reference": "17.26-27",
+  "note": "The clause 'true to the absolute nature' is not rendered in the Tamil; left (likely the book's condensation)."
+ },
+ {
+  "reference": "17.5-6",
+  "note": "English lists 'who are foolish' as a separate trait; Tamil folds it into 'அத்தகு முட்டாள்கள்'. Meaning preserved, left."
+ },
+ {
+  "reference": "17.2",
+  "note": "'modes of nature acquired' rendered சுபாவத்திற்கு ஏற்ப (by nature); matches Sanskrit svabhāva-jā, left."
+ },
+ {
+  "reference": "18.54",
+  "note": "Tamil keeps \"இன்பம் நிறைந்தவனாகின்றான்\" (becomes fully joyful), which the English shown omits; it matches the Sanskrit (prasannātmā) and the standard edition, so left in."
+ },
+ {
+  "reference": "18.50",
+  "note": "English \"by acting in the way I shall now summarize\" is rendered loosely as \"I shall now summarize how...\"; left as the translator wrote it."
+ },
+ {
+  "reference": "18.12",
+  "note": "\"விரும்புவை\" read as விரும்பியவை (desired); the printed book may have another form."
+ },
+ {
+  "reference": "18.59",
+  "note": "Tamil restructures (\"you must fight per My direction, otherwise you will be misled\"); meaning preserved, left."
+ },
+ {
+  "reference": "18.26",
+  "note": "Book says \"அத்தகு செயலாளி ... இருப்பதாகக் கூறப்படுகிறது\" (impersonal \"it is said\"); acceptable, left as is in 18.26-28."
+ }
+]

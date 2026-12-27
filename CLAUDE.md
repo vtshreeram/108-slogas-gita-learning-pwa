@@ -77,7 +77,7 @@ Minimal UI: one large percentage and a hairline while downloading, then plain ro
 Service worker (`public/sw.js`) caches shell assets and serves audio cache-first when a verse was downloaded for offline use, otherwise streams it from the network. Manifest at `public/manifest.webmanifest`. App is installable with offline fallback.
 
 ### Content Modes
-Three display modes toggled at runtime (`CONTENT_TABS` in `src/lib/constants.ts`): transliteration (Roman), English (with translation author) and Tamil. A saved legacy `sanskrit` mode is migrated to Tamil. The Devanagari text exists in the data and is used for search only; it is not displayed.
+Three display modes toggled at runtime (`CONTENT_TABS` in `src/lib/constants.ts`): transliteration (Roman), English (with translation author) and Tamil. A saved legacy `sanskrit` mode is migrated to Tamil. Tamil meanings are the OCR'd Tamil book with proofreading corrections from `scripts/data/tamil-proofread.json` (reapplied by `python3 scripts/apply_tamil_proofread.py`; never hand-edit the Tamil in `src/data/gita/` or `shlokas.ts`, add a correction there instead; report in `docs/tamil-proofread-report.md`). The Devanagari text exists in the data and is used for search only; it is not displayed.
 
 ## Build Notes
 
