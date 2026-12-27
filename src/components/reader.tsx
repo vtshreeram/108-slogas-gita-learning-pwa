@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Headphones, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { Headphones, Star } from "lucide-react";
+import { dueFavoriteCount } from "@/lib/favorites";
 import { SHLOKAS } from "@/lib/shlokas";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ShlokaCard } from "@/components/shloka-card";
@@ -34,7 +34,6 @@ type NavStatus = { state: "idle" | "loading" | "error"; message?: string; retryI
 
 export default function Reader() {
   const { learner, profile } = useLearning();
-  const { resolvedTheme, setTheme } = useTheme();
   const { ready, state, active, activeProgress, markStep, completeRecall, markAsLearned, undoLearnedForActive, goToShloka, next, prev, setContentMode, dailyGoal, learnedToday, dueReviews, rateRecall, isFirst, isLast, syncStatus, storageError, online, retrySave } = learner;
   const [readAll, setReadAll] = useState(false);
   const [readingVerse, setReadingVerse] = useState<GitaVerse | null>(null);
@@ -51,12 +50,7 @@ export default function Reader() {
   const readingIndex = indexOfReference(current.reference);
   const readFirst = readingIndex <= 0;
   const readLast = readingIndex >= VERSE_INDEX.length - 1;
-
-  useEffect(() => {
-    if (!ready) return;
-    const id = new URL(window.location.href).searchParams.get("verse");
-    if (id && SHLOKAS.some((v) => v.id === id)) goToShloka(id);
-  }, [ready, goToShloka]);
+  const dueFavorites = dueFavoriteCount(profile.profile.favorites, new Set(dueReviews.map((s) => s.id)));
 
   /** Read-all: open entry `index` of the 657. The 108 are already in the bundle; any other verse downloads only its own chapter. */
   const openVerse = useCallback(async (index: number) => {
@@ -77,6 +71,16 @@ export default function Reader() {
       if (seq === requestSeq.current) setNavStatus({ state: "error", message: error instanceof Error ? error.message : "Could not open this verse.", retryIndex: index });
     }
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const params = new URL(window.location.href).searchParams;
+    const id = params.get("verse");
+    if (id && SHLOKAS.some((v) => v.id === id)) goToShloka(id);
+    // A favorite outside the 108 opens in Read all.
+    const index = indexOfReference(params.get("ref") ?? "");
+    if (index >= 0) void openVerse(index);
+  }, [ready, goToShloka, openVerse]);
 
   const navigate = useCallback((delta: number) => {
     if (readAll) {
@@ -114,7 +118,7 @@ export default function Reader() {
         <div className="brand-link"><span className="brand-symbol" aria-hidden="true">ॐ</span><div><h1>Bhagavad Gita</h1><p className="brand-caption">Read. Reflect. Remember.</p></div></div>
         <div className="header-actions">
           <VersePicker current={current} favorites={profile.profile.favorites} completed={state.completed} onPick={pick} />
-          <button className="icon-button theme-button" aria-label="Toggle theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>{resolvedTheme === "dark" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}</button>
+          <Link href="/favorites" className="icon-button theme-button favorites-link" aria-label={dueFavorites ? `Favorites, ${dueFavorites} due for review` : "Favorites"}><Star className="h-4 w-4" aria-hidden="true" />{dueFavorites > 0 && <span className="favorites-badge" aria-hidden="true">{dueFavorites > 9 ? "9+" : dueFavorites}</span>}</Link>
           <Link href="/profile" className="icon-button profile-avatar" aria-label="Open profile"><span aria-hidden="true">{profile.displayName.charAt(0).toUpperCase()}</span></Link>
         </div>
       </header>

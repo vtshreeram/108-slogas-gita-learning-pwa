@@ -6,7 +6,7 @@ import { useDownloadProgress, visibleJob } from "@/components/offline-progress";
 import { allPacks, dequeue, getServerSnapshot, getSnapshot, pause, remove, resume, start, subscribe, type Snapshot } from "@/lib/offline-downloads";
 import { formatMB, offlineState, packStatus, type Pack, type PackStatus } from "@/lib/offline-packs";
 
-const SHORT_TITLES: Record<string, string> = { essentials: "Text", verses108: "108 verses", verses657: "All 657 verses" };
+const SHORT_TITLES: Record<string, string> = { essentials: "Text", verses108: "108 verses", verses657: "All 700 verses" };
 const STATE_LINE = {
   ready: "Ready offline ✓",
   update: "Some saved files have an update",

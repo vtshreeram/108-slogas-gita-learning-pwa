@@ -24,7 +24,7 @@ export function ShlokaCard({ verse, contentMode, setContentMode, isFavorite, onT
   return <article className="verse-reader" aria-labelledby="verse-heading">
     <div className="verse-card-heading">
       <div className="verse-reference"><p>Chapter {verse.chapter}</p><span aria-hidden="true">·</span><h2 id="verse-heading">Sloka {verse.reference.split(".")[1]}</h2></div>
-      {verse.important && <button className="icon-button favorite-button" aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"} aria-pressed={isFavorite} onClick={onToggleFavorite}><Star className={`h-5 w-5 ${isFavorite ? "fill-current" : ""}`} aria-hidden="true" /></button>}
+      <button className="icon-button favorite-button" aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"} aria-pressed={isFavorite} onClick={onToggleFavorite}><Star className={`h-5 w-5 ${isFavorite ? "fill-current" : ""}`} aria-hidden="true" /></button>
     </div>
     <div className="content-tabs" role="group" aria-label="Verse language">
       {CONTENT_TABS.map((tab) => <button key={tab.mode} aria-label={tab.label} aria-pressed={contentMode === tab.mode} onClick={() => setContentMode(tab.mode)} lang={tab.mode === "tamil" ? "ta" : "en"}>{tab.label}</button>)}
