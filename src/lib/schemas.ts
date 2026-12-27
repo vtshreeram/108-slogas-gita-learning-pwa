@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SCHEMA_VERSION } from "@/lib/constants";
+import { MAX_FAVORITES } from "./favorites";
 
 /**
  * Zod schema for validating a single step's progress within the 4-step learning loop.
@@ -16,8 +17,7 @@ export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date 
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === s;
 }, "Invalid calendar date");
 const verseId = z.string().regex(/^GS-(?:00[1-9]|0[1-9]\d|10[0-8])$/);
-/** Keeps only real verse ids, without duplicates, within the 108-verse cap. */
-export const cleanFavorites = (ids: readonly string[]): string[] => [...new Set(ids.filter((id) => verseId.safeParse(id).success))].slice(0, 108);
+export { cleanFavorites } from "./favorites";
 export const reviewSchema = z.object({
   dueDate: dateSchema,
   lastReviewed: dateSchema,
@@ -51,6 +51,6 @@ export const appStateBackupSchema = z.object({
  */
 export const profileSchema = z.object({
   customName: z.string().max(80).nullable(),
-  favorites: z.array(z.string().max(20)).max(108),
+  favorites: z.array(z.string().max(20)).max(MAX_FAVORITES),
   lineCues: z.record(verseId, z.array(z.number().finite().min(0).max(7200)).min(2).max(24).refine((values) => values.every((v, i) => i === 0 || v > values[i - 1]), "Line times must increase")).default({}),
 });

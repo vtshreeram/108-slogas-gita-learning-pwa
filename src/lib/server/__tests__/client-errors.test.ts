@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { clientErrorResponse } from "@/lib/server/client-errors";
+import { clientKey, createRateLimiter } from "@/lib/server/rate-limit";
 import { GET as health } from "@/app/api/health/route";
 
 const post = (body: string, headers: Record<string, string> = {}) =>
@@ -52,6 +53,45 @@ describe("/api/client-errors abuse limits", () => {
     // 3000 three-byte characters: under the 8 KB limit as characters, over it as bytes.
     expect((await clientErrorResponse(post(JSON.stringify({ ...valid, stack: "அ".repeat(3000) })), log)).status).toBe(413);
     expect(log).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/client-errors rate limit", () => {
+  const from = (ip: string) => post(JSON.stringify(valid), { "X-Forwarded-For": `${ip}, 10.0.0.1` });
+
+  it("answers 429 once one address sends too many, without logging, and lets others through", async () => {
+    const log = vi.fn();
+    const limit = createRateLimiter({ perKey: 2, total: 100, windowMs: 60_000 });
+    expect((await clientErrorResponse(from("1.1.1.1"), log, limit)).status).toBe(204);
+    expect((await clientErrorResponse(from("1.1.1.1"), log, limit)).status).toBe(204);
+    const limited = await clientErrorResponse(from("1.1.1.1"), log, limit);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBe("60");
+    expect((await clientErrorResponse(from("2.2.2.2"), log, limit)).status).toBe(204);
+    expect(log).toHaveBeenCalledTimes(3);
+  });
+
+  it("caps all addresses together, and opens again after the window", () => {
+    let t = 0;
+    const limit = createRateLimiter({ perKey: 5, total: 3, windowMs: 1000, now: () => t });
+    expect(["a", "b", "c", "d"].map((k) => limit.take(k))).toEqual([true, true, true, false]);
+    t = 1000;
+    expect(limit.take("d")).toBe(true);
+  });
+
+  it("remembers a bounded number of addresses", () => {
+    let t = 0;
+    const limit = createRateLimiter({ perKey: 1, total: 1000, windowMs: 1000, maxKeys: 2, now: () => t });
+    expect([limit.take("a"), limit.take("b"), limit.take("c")]).toEqual([true, true, true]); // "a" was forgotten
+    expect(limit.take("a")).toBe(true);
+    t = 500;
+    expect(limit.take("a")).toBe(false);
+  });
+
+  it("keys clients by the proxy's first forwarded address", () => {
+    expect(clientKey(from("9.9.9.9"))).toBe("9.9.9.9");
+    expect(clientKey(post("{}", { "X-Real-IP": "8.8.8.8" }))).toBe("8.8.8.8");
+    expect(clientKey(post("{}"))).toBe("unknown");
   });
 });
 
