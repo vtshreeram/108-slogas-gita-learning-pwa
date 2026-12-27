@@ -7,7 +7,17 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['state', 'updatedAt'])
         && request.resource.data.state is string
-        && request.resource.data.state.size() < 50000
+        && request.resource.data.state.size() < 200000
+        && request.resource.data.updatedAt is number;
+      allow delete: if false;
+    }
+    // Favorites, display name and line timings, same shape and owner rule.
+    match /profiles/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['state', 'updatedAt'])
+        && request.resource.data.state is string
+        && request.resource.data.state.size() < 200000
         && request.resource.data.updatedAt is number;
       allow delete: if false;
     }

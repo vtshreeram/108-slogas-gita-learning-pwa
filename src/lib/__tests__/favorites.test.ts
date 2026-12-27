@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { SHLOKAS } from "../shlokas";
 import { VERSE_INDEX } from "../verse-index";
 import { profileSchema } from "../schemas";
-import { MAX_FAVORITES, cleanFavorites, recallCue, dueFavoriteCount, favoriteEntries, favoriteId, favoriteReference } from "../favorites";
+import { initialState, nextInterval, parseState, rateRecall } from "../learning-progress";
+import { MAX_FAVORITES, cleanFavorites, recallCue, favoriteDueIds, favoriteEntries, favoriteId, favoriteReference } from "../favorites";
 
 const gs = (reference: string) => SHLOKAS.find((s) => s.reference === reference)!.id;
 
@@ -28,7 +29,6 @@ describe("favourites", () => {
     expect(favoriteEntries(favorites, due).map((e) => [e.reference, e.due, e.important])).toEqual([
       ["18.66", true, true], ["2.1", false, false], ["2.47", false, true], ["18.1", false, false],
     ]);
-    expect(dueFavoriteCount(favorites, due)).toBe(1);
   });
 
   it("saves up to 657 favourites in a profile", () => {
@@ -39,6 +39,29 @@ describe("favourites", () => {
 
   it("hides a line behind its first word for recall", () => {
     expect(recallCue("  karmaṇy evādhikāras te")).toBe("karmaṇy …");
+  });
+});
+
+describe("review schedule for starred verses", () => {
+  const today = "2026-12-27";
+  it("one of the 108 follows its learning loop; any other starred verse is due until reviewed, then on its date", () => {
+    const favs = [gs("2.47"), gs("18.66"), "BG-2.1", "BG-2.2", "BG-2.3"];
+    const reviews = { "BG-2.2": { dueDate: "2026-12-30" }, "BG-2.3": { dueDate: "2026-12-27" } };
+    expect([...favoriteDueIds(favs, new Set([gs("18.66")]), reviews, today)]).toEqual([gs("18.66"), "BG-2.1", "BG-2.3"]);
+  });
+  it("rating a starred verse outside the 108 schedules it and counts as recall practice; an unstarred-unlearned 108 verse is still ignored", () => {
+    const s0 = initialState(today);
+    const s1 = rateRecall(s0, "BG-2.1", "easy", today);
+    expect(s1.reviews["BG-2.1"]).toEqual({ dueDate: "2026-12-30", lastReviewed: today, intervalDays: 3, lastRating: "easy" });
+    expect([s1.recallAttempts, s1.recallWins]).toEqual([1, 1]);
+    expect(rateRecall(s0, gs("2.47"), "easy", today)).toBe(s0);
+    expect(rateRecall(s0, "BG-99.1", "easy", today)).toBe(s0);
+    expect(rateRecall(rateRecall(s1, "BG-2.1", "forgot", today), "BG-2.1", "easy", today).reviews["BG-2.1"].intervalDays).toBe(3);
+    // The schedule survives saving and loading.
+    expect(parseState(JSON.parse(JSON.stringify(s1)))).toMatchObject({ ok: true, state: { reviews: { "BG-2.1": s1.reviews["BG-2.1"] } } });
+  });
+  it("next review gaps", () => {
+    expect([nextInterval(undefined, "forgot"), nextInterval(4, "difficult"), nextInterval(undefined, "easy"), nextInterval(4, "easy"), nextInterval(300, "easy")]).toEqual([0, 1, 3, 10, 365]);
   });
 });
 

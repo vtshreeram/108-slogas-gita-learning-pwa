@@ -15,9 +15,10 @@ import { ReviewQueue } from "@/components/review-queue";
 import { useBackupRestore } from "@/hooks/use-backup-restore";
 import { TOTAL_SHLOKAS } from "@/lib/shlokas";
 import { fullDone } from "@/lib/constants";
+import { REMINDER_HOURS } from "@/lib/reminder";
 
 export default function ProfileContent() {
-  const { learner, profile } = useLearning();
+  const { learner, profile, reminder } = useLearning();
   const { user, signOut } = useLearningSession();
   const { ready, state, completedCount, completedShlokas, streak, winRatePct, learnedToday, dailyGoal, dueReviews, rateRecall, goToShloka, setActiveMode, syncStatus, storageError, online, retrySave } = learner;
   const { displayName, setCustomName } = profile;
@@ -73,6 +74,10 @@ export default function ProfileContent() {
       <div className="pf-group">
         <div className="pf-row"><span>Daily pace</span><Segmented label="Daily pace" value={pace} options={[["normal", "2 a day"], ["lite", "1 a day"]]} onChange={(v) => setActiveMode(v as typeof pace)} /></div>
         <div className="pf-row"><span>Appearance</span><Segmented label="Appearance" value={theme ?? "system"} options={[["light", "Light"], ["dark", "Dark"], ["system", "Auto"]]} onChange={setTheme} /></div>
+        <div className="pf-row pf-row-wrap"><span>Daily reminder</span>{reminder.supported
+          ? <Segmented label="Daily reminder" value={reminder.settings.enabled ? String(reminder.settings.hour) : "off"} options={[["off", "Off"], ...REMINDER_HOURS.map(([h, name]): [string, string] => [String(h), name])]} onChange={(v) => void reminder.update(v === "off" ? { ...reminder.settings, enabled: false } : { enabled: true, hour: Number(v) })} />
+          : <span className="pf-end text-sm">Not on this device</span>}</div>
+        {reminder.message && <p className="pf-inline-note" role="alert">{reminder.message}</p>}
         <Link href="/favorites" className="pf-row pf-link"><span>Favorites</span><span className="pf-end">{profile.profile.favorites.length}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span></Link>
         <details className="pf-details"><summary className="pf-row pf-link"><span>Learned verses</span><span className="pf-end">{completedCount}<ChevronRight className="pf-chevron h-4 w-4" aria-hidden="true" /></span></summary>
           {completedShlokas.length ? <ul>{completedShlokas.map((verse) => <li key={verse.id}><Link href={`/?verse=${verse.id}`} className="verse-result"><span className="font-semibold">Verse {verse.reference}</span><span lang="sa-Latn" className="study-muted block text-sm">{verse.transliteration.split("\n")[0]}</span></Link></li>)}</ul> : <p className="study-muted px-4 py-3 text-sm">Verses you finish appear here.</p>}
@@ -108,7 +113,7 @@ function OfflineRow() {
   const state = useSyncExternalStore(offline.subscribe, offline.getSnapshot, offline.getServerSnapshot);
   const status = state.ready ? offlineState(offline.allPacks(), state.saved) : undefined;
   const label = !state.ready ? "" : status === "ready" ? "Ready ✓" : status === "update" ? "Update" : status === "partial" ? "Not ready" : "Not saved";
-  return <Link href="/offline" className="pf-row pf-link" aria-label={`Offline: ${label || "checking"}. Open`}>
+  return <Link href="/offline" className="pf-row pf-link">
     <span>Offline</span><span className="pf-end">{label}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
   </Link>;
 }

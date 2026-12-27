@@ -203,3 +203,39 @@ self.addEventListener("backgroundfetchclick", (event) => event.waitUntil((async 
   if (open) { await open.focus(); if (new URL(open.url).pathname !== "/offline" && open.navigate) await open.navigate("/offline").catch(() => {}); }
   else await self.clients.openWindow("/offline");
 })()));
+
+// ---------------------------------------------------------------- daily reminder
+// The app keeps a small JSON note in this cache (`/__reminder`): whether the reminder is on, the hour it may
+// start, how many verses are due and the last day the learner practised. Periodic Background Sync (installed
+// app in Chrome/Edge on Android and desktop) wakes the worker; the browser decides how often, roughly daily.
+const REMINDER_CACHE = "gita-reminder-v1";
+const REMINDER_TAG = "gita-daily-reminder";
+const localDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** The notification text, or null when there is nothing to say today. */
+function reminderText(note, now) {
+  if (!note?.enabled) return null;
+  const today = localDate(now);
+  if (now.getHours() < (note.hour ?? 0) || note.shownDate === today || note.practicedDate === today) return null;
+  return note.due > 0 ? `${note.due} verse${note.due === 1 ? " is" : "s are"} due for review` : "A few quiet minutes with the Gita today?";
+}
+
+async function remindIfDue(now = new Date()) {
+  const cache = await caches.open(REMINDER_CACHE);
+  const note = await (await cache.match("/__reminder"))?.json().catch(() => null);
+  const body = reminderText(note, now);
+  if (!body) return false;
+  await self.registration.showNotification("Gita 108", { body, tag: REMINDER_TAG, icon: "/icon-192.png", badge: "/icon-192.png" });
+  await cache.put("/__reminder", new Response(JSON.stringify({ ...note, shownDate: localDate(now) }), { headers: { "Content-Type": "application/json" } }));
+  return true;
+}
+
+self.addEventListener("periodicsync", (event) => { if (event.tag === REMINDER_TAG) event.waitUntil(remindIfDue()); });
+self.addEventListener("notificationclick", (event) => {
+  if (event.notification.tag !== REMINDER_TAG) return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (pages[0]) await pages[0].focus(); else await self.clients.openWindow("/");
+  })());
+});

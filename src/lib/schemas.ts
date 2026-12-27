@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { SCHEMA_VERSION } from "@/lib/constants";
-import { MAX_FAVORITES } from "./favorites";
+import { MAX_FAVORITES, isExtraVerseId } from "./favorites";
 
 /**
  * Zod schema for validating a single step's progress within the 4-step learning loop.
@@ -18,6 +18,8 @@ export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date 
 }, "Invalid calendar date");
 const verseId = z.string().regex(/^GS-(?:00[1-9]|0[1-9]\d|10[0-8])$/);
 export { cleanFavorites } from "./favorites";
+/** Review dates: one of the 108, or a starred verse outside them (BG-<reference>). */
+const reviewId = z.string().refine((id) => verseId.safeParse(id).success || isExtraVerseId(id), "Unknown verse");
 export const reviewSchema = z.object({
   dueDate: dateSchema,
   lastReviewed: dateSchema,
@@ -39,7 +41,7 @@ export const appStateBackupSchema = z.object({
   activeMode: z.enum(["normal", "lite"]),
   completed: z.record(z.string(), stepProgressSchema),
   completionDates: z.record(verseId, dateSchema).default({}),
-  reviews: z.record(verseId, reviewSchema).default({}),
+  reviews: z.record(reviewId, reviewSchema).default({}),
   recallWins: z.number().int().min(0),
   recallAttempts: z.number().int().min(0),
   activeIndex: z.number().int().min(0).max(107),

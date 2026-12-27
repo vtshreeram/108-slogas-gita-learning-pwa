@@ -1,6 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { User } from "firebase/auth";
 import { cleanFavorites, profileSchema } from "@/lib/schemas";
+import { localKV, touchMeta, type SyncMeta } from "@/lib/progress-store";
+import { createProgressSync } from "@/lib/progress-sync";
+import { createProfileRemote } from "@/lib/firestore-remote";
+import { mergeProfiles } from "@/lib/backup";
 
 export type ProfileData = {
   customName: string | null;
@@ -10,6 +14,16 @@ export type ProfileData = {
 
 export const PROFILE_STORAGE_KEY = "gita-profile-v1";
 const PROFILE_CLAIM_KEY = `${PROFILE_STORAGE_KEY}-claimed-by`;
+/** Sync metadata for the profile, like progress: time of the last edit and whether this device has met the cloud copy. */
+export const profileMetaKey = (uid: string) => `${PROFILE_STORAGE_KEY}-meta:${uid}`;
+export function readProfileMeta(uid: string): SyncMeta {
+  try {
+    const m = JSON.parse(localKV.get(profileMetaKey(uid)) ?? "null");
+    if (m && typeof m.updatedAt === "number") return { updatedAt: m.updatedAt, linked: Boolean(m.linked) };
+  } catch { /* fall through */ }
+  return { updatedAt: 0, linked: false };
+}
+export const writeProfileMeta = (uid: string, meta: SyncMeta) => { try { localKV.set(profileMetaKey(uid), JSON.stringify(meta)); } catch { /* best effort */ } };
 
 const defaultProfile = (): ProfileData => ({
   customName: null,
@@ -23,6 +37,9 @@ export function useProfile(user: User | null) {
   // Which uid `profile` was loaded for; saves only happen when it matches the current uid.
   const [loadedUid, setLoadedUid] = useState<string | null>(null);
   const ready = uid !== null && loadedUid === uid;
+  const profileRef = useRef(profile);
+  const metaRef = useRef<SyncMeta>({ updatedAt: 0, linked: false });
+  const syncRef = useRef<ReturnType<typeof createProgressSync<ProfileData>> | null>(null);
 
   // Load this user's profile. The first account on a device adopts the legacy shared copy.
   useEffect(() => {
@@ -52,8 +69,37 @@ export function useProfile(user: User | null) {
     } catch (e) {
       console.warn("Failed to load profile:", e);
     }
+    profileRef.current = next;
+    metaRef.current = readProfileMeta(uid);
     setProfile(next);
     setLoadedUid(uid);
+
+    // With cloud sync on, favorites, name and line timings follow the account (same rules as progress).
+    syncRef.current = null;
+    const remote = createProfileRemote();
+    if (!remote) return;
+    const sync = createProgressSync<ProfileData>({
+      uid,
+      remote,
+      merge: (local, cloud) => mergeProfiles(local, cloud),
+      getLocal: () => ({ state: profileRef.current, meta: metaRef.current }),
+      apply: (state, meta) => { profileRef.current = state; metaRef.current = meta; writeProfileMeta(uid, meta); setProfile(state); },
+      setMeta: (meta) => { metaRef.current = meta; writeProfileMeta(uid, meta); },
+    });
+    syncRef.current = sync;
+    const onOnline = () => { void sync.syncNow(); };
+    window.addEventListener("online", onOnline);
+    void sync.syncNow();
+    return () => { window.removeEventListener("online", onOnline); sync.dispose(); syncRef.current = null; };
+  }, [uid]);
+
+  /** Every profile edit goes through here: it advances `updatedAt` and schedules a push. */
+  const edit = useCallback((fn: (prev: ProfileData) => ProfileData) => {
+    const next = fn(profileRef.current);
+    profileRef.current = next;
+    if (uid) { metaRef.current = touchMeta(metaRef.current, Date.now()); writeProfileMeta(uid, metaRef.current); }
+    syncRef.current?.markDirty();
+    setProfile(next);
   }, [uid]);
 
   // Save whenever the profile changes (only for the user it was loaded for)
@@ -67,11 +113,11 @@ export function useProfile(user: User | null) {
   }, [uid, loadedUid, profile]);
 
   const setCustomName = (name: string | null) => {
-    setProfile((prev) => ({ ...prev, customName: name && name.trim() ? name.trim() : null }));
+    edit((prev) => ({ ...prev, customName: name && name.trim() ? name.trim() : null }));
   };
 
   const toggleFavorite = (shlokaId: string) => {
-    setProfile((prev) => ({
+    edit((prev) => ({
       ...prev,
       favorites: prev.favorites.includes(shlokaId)
         ? prev.favorites.filter((id) => id !== shlokaId)
@@ -80,7 +126,7 @@ export function useProfile(user: User | null) {
   };
 
   const isFavorite = (shlokaId: string): boolean => profile.favorites.includes(shlokaId);
-  const setLineCues = (id: string, cues: number[] | null) => setProfile((prev) => {
+  const setLineCues = (id: string, cues: number[] | null) => edit((prev) => {
     const lineCues = { ...prev.lineCues };
     if (cues) lineCues[id] = cues; else delete lineCues[id];
     return { ...prev, lineCues };

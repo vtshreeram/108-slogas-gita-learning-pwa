@@ -6,7 +6,9 @@ import { Eye, EyeOff, Pause, Play, Star } from "lucide-react";
 import { useLearning, useLearningSession } from "@/components/learning-provider";
 import { AppLoader } from "@/components/app-loader";
 import { PageHeader } from "@/components/page-header";
-import { favoriteEntries, recallCue, type FavoriteEntry } from "@/lib/favorites";
+import { favoriteDueIds, favoriteEntries, recallCue, type FavoriteEntry } from "@/lib/favorites";
+import { todayIso, type RecallRating } from "@/lib/constants";
+import { addDays, nextInterval } from "@/lib/learning-progress";
 import { loadChapter } from "@/lib/gita-verses";
 import { SHLOKAS } from "@/lib/shlokas";
 import { audioUrl } from "@/lib/offline-audio";
@@ -15,12 +17,16 @@ import { claimAudioFocus, onAudioFocus, releaseAudioFocus } from "@/lib/audio-fo
 
 const SHLOKA_TEXT = new Map(SHLOKAS.map((s) => [s.id, s.transliteration]));
 
+const RATINGS: [RecallRating, string][] = [["forgot", "Forgot"], ["difficult", "Hard"], ["easy", "Got it"]];
+
 export default function FavoritesContent() {
   const { learner, profile } = useLearning();
   const { user } = useLearningSession();
-  const { ready, dueReviews } = learner;
-  const dueIds = useMemo(() => new Set(dueReviews.map((s) => s.id)), [dueReviews]);
+  const { ready, dueReviews, state, rateRecall } = learner;
+  const today = todayIso();
+  const dueIds = useMemo(() => favoriteDueIds(profile.profile.favorites, new Set(dueReviews.map((s) => s.id)), state.reviews, today), [profile.profile.favorites, dueReviews, state.reviews, today]);
   const entries = useMemo(() => favoriteEntries(profile.profile.favorites, dueIds), [profile.profile.favorites, dueIds]);
+  const [rated, setRated] = useState<Record<string, string>>({});
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [hideText, setHideText] = useState(false);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
@@ -55,6 +61,12 @@ export default function FavoritesContent() {
     player.play().catch(() => setPlaying(null));
   }
 
+  function rate(entry: FavoriteEntry, rating: RecallRating) {
+    const interval = nextInterval(state.reviews[entry.id]?.intervalDays, rating);
+    rateRecall(entry.id, rating);
+    setRated((prev) => ({ ...prev, [entry.id]: interval === 0 ? "Practise again today." : `Next review ${addDays(today, interval)}.` }));
+  }
+
   const dueCount = entries.filter((e) => e.due).length;
   const textOf = (entry: FavoriteEntry) => SHLOKA_TEXT.get(entry.id) ?? texts[entry.id];
 
@@ -82,6 +94,9 @@ export default function FavoritesContent() {
               {lines.length ? <button className="favorite-text" lang="sa-Latn" disabled={!hideText} aria-label={hidden ? `Show verse ${entry.reference}` : undefined} onClick={() => setRevealed((prev) => new Set(prev).add(entry.id))}>
                 {lines.map((line, i) => <span key={i} className="block">{hidden ? recallCue(line) : line}</span>)}
               </button> : <p className="study-muted text-sm">{text === undefined ? "Loading…" : ""}</p>}
+              {entry.due ? <div className="favorite-rate" role="group" aria-label={`How well did you recall verse ${entry.reference}?`}>
+                {RATINGS.map(([rating, label]) => <button key={rating} className="study-button" onClick={() => rate(entry, rating)}>{label}</button>)}
+              </div> : rated[entry.id] && <p className="favorite-next" role="status">{rated[entry.id]}</p>}
             </li>;
           })}
         </ul>

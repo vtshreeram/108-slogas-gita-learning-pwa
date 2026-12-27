@@ -7,15 +7,17 @@ const loaderPath = require.resolve('orchids-visual-edits/loader.js');
 const audioOrigin = (() => { try { return new URL(process.env.NEXT_PUBLIC_CHAPTER_AUDIO_BASE ?? "").origin; } catch { return ""; } })();
 // 'unsafe-eval' is only needed by the dev server (React refresh); production does not allow it.
 const scriptEval = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
+// Preview deployments load the Vercel toolbar (comments, feedback); production does not.
+const preview = process.env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${scriptEval} https://apis.google.com`,
+  `script-src 'self' 'unsafe-inline'${scriptEval} https://apis.google.com${preview}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.googleusercontent.com",
   "font-src 'self' data:",
   `media-src 'self' blob: ${audioOrigin}`.trim(),
-  `connect-src 'self' ${audioOrigin} https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com`.replace(/\s+/g, " "),
-  "frame-src https://*.firebaseapp.com https://accounts.google.com",
+  `connect-src 'self' ${audioOrigin} https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com${preview}`.replace(/\s+/g, " "),
+  `frame-src https://*.firebaseapp.com https://accounts.google.com${preview}`,
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
@@ -24,9 +26,11 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-// Enforced now: the directives that cannot break sign-in or playback. They stop the app being framed (clickjacking),
-// plugins, a hijacked <base>, and forms posting to another site. The full policy above stays report-only until a release runs clean.
-const CSP_ENFORCED = ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
+// The full policy is enforced: every screen, playback and the Google sign-in popup run clean under it.
+// Emergency switch: build with CSP_REPORT_ONLY=1 to enforce only the small core again (clickjacking, plugins,
+// <base>, form targets) and log the rest in the console, without a code change.
+const CSP_CORE = ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
+const REPORT_ONLY = process.env.CSP_REPORT_ONLY === "1";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
@@ -61,10 +65,9 @@ const nextConfig: NextConfig = {
           key: "Permissions-Policy",
           value: "geolocation=(), microphone=(), camera=()"
         },
-        // Report-only: violations show in the browser console without blocking anything. Tighten and switch
-        // to "Content-Security-Policy" once a release has run clean. Next.js hydration and next-themes need inline scripts.
-        { key: "Content-Security-Policy", value: CSP_ENFORCED },
-        { key: "Content-Security-Policy-Report-Only", value: CSP },
+        // Next.js hydration and next-themes need inline scripts ('unsafe-inline').
+        { key: "Content-Security-Policy", value: REPORT_ONLY ? CSP_CORE : CSP },
+        ...(REPORT_ONLY ? [{ key: "Content-Security-Policy-Report-Only", value: CSP }] : []),
       ],
     },
   ],

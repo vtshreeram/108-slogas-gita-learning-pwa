@@ -6,6 +6,7 @@
  * streak/recall rules and derived stats. Pure and storage-agnostic; the only
  * seam is `ProgressStorage` (localStorage in the app, in-memory in tests).
  */
+import { isExtraVerseId } from "./favorites";
 import { SHLOKAS, TOTAL_SHLOKAS, DAILY_TARGET, LoopStep } from "@/lib/shlokas";
 import {
   AppState,
@@ -264,11 +265,17 @@ function recordCompletion(prev: AppState, id: string, today: string): AppState {
   };
 }
 
-/** Ratings apply only to learned verses and never inflate new-verse daily totals. */
+/** Days until the next review: forgot → today, hard → tomorrow, got it → 2.5× the last gap (3 to 365 days). */
+export const nextInterval = (lastIntervalDays: number | undefined, rating: RecallRating) =>
+  rating === "forgot" ? 0 : rating === "difficult" ? 1 : Math.min(365, Math.max(3, Math.round((lastIntervalDays ?? 1) * 2.5)));
+
+/**
+ * Ratings apply to learned verses, and to starred verses outside the 108 (they have no learning loop,
+ * so a star starts their review schedule). They never inflate new-verse daily totals.
+ */
 export function rateRecall(prev: AppState, id: string, rating: RecallRating, today = todayIso()): AppState {
-  if (!fullDone(prev.completed[id])) return prev;
-  const old = prev.reviews[id];
-  const intervalDays = rating === "forgot" ? 0 : rating === "difficult" ? 1 : Math.min(365, Math.max(3, Math.round((old?.intervalDays ?? 1) * 2.5)));
+  if (!fullDone(prev.completed[id]) && !isExtraVerseId(id)) return prev;
+  const intervalDays = nextInterval(prev.reviews[id]?.intervalDays, rating);
   return {
     ...recordPractice(prev, today),
     recallAttempts: prev.recallAttempts + 1,

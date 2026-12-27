@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import type { AppState } from "./constants";
 import { parseState } from "./learning-progress";
 import { cleanFavorites, profileSchema } from "./schemas";
