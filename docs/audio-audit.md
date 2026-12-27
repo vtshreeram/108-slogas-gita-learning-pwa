@@ -24,7 +24,7 @@ All other recordings were checked and match their verse, including 15.15 and 10.
 
 ## The rebuilt chapter 1 files
 
-Each source recording is a full recitation followed by line-by-line practice. The script cuts each recording into those parts and, where needed, into half-verses (cut points found by speech recognition and snapped to the quietest moment nearby). It then plays a verse's full recitation pieces in order, followed by its practice pieces, and encodes the result like the rest of `public/audio` (32 kbps mono, 22.05 kHz). The rebuilt files were checked again with speech recognition: each now matches its own verse first. None of the 108 is in chapter 1 after 1.1, so line timings (`src/data/line-cues.json`) are unaffected.
+Each source recording is a full recitation followed by line-by-line practice. The script cuts each recording into those parts and, where needed, into half-verses (cut points found by speech recognition and snapped to the quietest moment nearby). It then plays a verse's full recitation pieces in order, followed by its practice pieces, and encodes the result like the rest of `public/audio` (32 kbps mono, 22.05 kHz). The rebuilt files were checked again with speech recognition: each now matches its own verse first. None of the 108 is in chapter 1 after 1.1, so line timings (`src/data/line-cues.json`) are unaffected. Copies a learner saved for offline use before the fix are replaced in the background once the app is open online: their size no longer matches `src/data/audio-sizes.json`. Saved copies of 1.46 and 13.30 are deleted.
 
 ## Adding the two missing recordings
 
