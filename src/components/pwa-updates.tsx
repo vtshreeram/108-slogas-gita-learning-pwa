@@ -53,16 +53,16 @@ export function PwaUpdates() {
 }
 
 /**
- * Audio saved for offline use before the recordings were re-encoded stays playable, but takes about twice
- * the space. A while after the app opens online, swap those copies for the current files in the background.
+ * Audio saved for offline use before a recording was re-encoded or corrected stays playable, but is out of date.
+ * A while after the app opens online, swap those copies for the current files in the background.
  */
 function useOutdatedDownloadRefresh() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("caches" in window) || !navigator.onLine) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void import("@/lib/offline-audio").then(async ({ AUDIO_CACHE, refreshOutdatedDownloads }) => {
-        const replaced = await refreshOutdatedDownloads({ cache: await caches.open(AUDIO_CACHE), signal: controller.signal });
+      void Promise.all([import("@/lib/offline-audio"), import("@/data/audio-sizes.json")]).then(async ([{ AUDIO_CACHE, refreshOutdatedDownloads }, sizes]) => {
+        const replaced = await refreshOutdatedDownloads({ cache: await caches.open(AUDIO_CACHE), signal: controller.signal, expectedBytes: sizes.default });
         if (replaced && !controller.signal.aborted) window.dispatchEvent(new Event("gita-downloads-changed"));
       }).catch(() => { /* a later visit tries again */ });
     }, 15_000);

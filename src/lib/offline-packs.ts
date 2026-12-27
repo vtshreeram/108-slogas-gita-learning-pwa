@@ -46,7 +46,7 @@ export function buildPacks(options: { important: readonly string[]; all: readonl
   return [
     { id: "essentials", title: "Essentials", detail: "All verse text, purports and search for the 18 chapters", items: textItems() },
     { id: "verses108", title: "108 verse audio", detail: "Every recording the learning loop uses", items: verseItems(options.important, options.sizes) },
-    { id: "verses657", title: "All 657 verse audio", detail: "A recording for every verse of the Gita", items: verseItems(options.all, options.sizes) },
+    { id: "verses657", title: "All 657 verse audio", detail: "Every verse recording of the Gita", items: verseItems(options.all, options.sizes) },
     ...chapters,
   ];
 }

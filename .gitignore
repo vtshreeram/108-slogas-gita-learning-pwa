@@ -49,3 +49,4 @@ scripts/.cache-fetch.log
 /audio-src/
 /public/chapter-audio/
 .env.local
+__pycache__/

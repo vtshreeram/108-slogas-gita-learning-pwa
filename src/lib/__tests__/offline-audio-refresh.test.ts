@@ -9,12 +9,30 @@ function fakeCache(entries: Record<string, Response>) {
     keys: async () => [...store.keys()].map((url) => new Request(`https://gita.test${url}`)),
     match: async (key: Request | string) => store.get(typeof key === "string" ? key : new URL(key.url).pathname)?.clone(),
     put: async (url: string, response: Response) => { store.set(url, response); },
+    delete: async (key: Request | string) => store.delete(typeof key === "string" ? key : new URL(key.url).pathname),
   } as unknown as Cache & { store: Map<string, Response> };
 }
 const saved = (bytes: number, encoding?: string) => new Response(new Uint8Array(bytes), { headers: { "Content-Type": "audio/mpeg", ...(encoding ? { "X-Gita-Audio-Encoding": encoding } : {}) } });
 const served = (bytes: number) => new Response(new Uint8Array(bytes), { headers: { "Content-Type": "audio/mpeg" } });
 
 describe("refreshOutdatedDownloads", () => {
+  it("replaces copies whose recording was corrected (size changed) and removes verses that lost theirs", async () => {
+    const cache = fakeCache({ "/audio/1.40.mp3": saved(100, AUDIO_ENCODING), "/audio/2.47.mp3": saved(60, AUDIO_ENCODING), "/audio/13.30.mp3": saved(70, AUDIO_ENCODING) });
+    const expectedBytes = { "1.40": 80, "2.47": 60 };
+    const fetchFn = vi.fn<(url: string) => Promise<Response>>(async () => served(80));
+    expect(await refreshOutdatedDownloads({ cache, fetchFn: fetchFn as unknown as typeof fetch, expectedBytes })).toBe(2);
+    expect(fetchFn.mock.calls.map((c) => c[0])).toEqual([`/audio/1.40.mp3?encoding=${AUDIO_ENCODING}&bytes=80`]);
+    expect((await cache.store.get("/audio/1.40.mp3")!.clone().blob()).size).toBe(80);
+    expect(cache.store.has("/audio/13.30.mp3")).toBe(false);
+    expect(await refreshOutdatedDownloads({ cache, fetchFn: fetchFn as unknown as typeof fetch, expectedBytes })).toBe(0);
+  });
+
+  it("does not save a replacement of the wrong size (an old copy still served by a cache)", async () => {
+    const cache = fakeCache({ "/audio/1.40.mp3": saved(100, AUDIO_ENCODING) });
+    expect(await refreshOutdatedDownloads({ cache, fetchFn: vi.fn(async () => served(100)), expectedBytes: { "1.40": 80 } })).toBe(0);
+    expect((await cache.store.get("/audio/1.40.mp3")!.clone().blob()).size).toBe(100);
+  });
+
   it("replaces only copies saved before the current encoding, bypassing the saved copy", async () => {
     const cache = fakeCache({ "/audio/2.47.mp3": saved(100), "/audio/18.66.mp3": saved(50, AUDIO_ENCODING) });
     const fetchFn = vi.fn<(url: string) => Promise<Response>>(async () => served(40));

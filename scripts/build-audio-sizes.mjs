@@ -6,8 +6,10 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 
 export async function buildAudioSizes(root = ".") {
   const index = JSON.parse(await readFile(`${root}/src/data/verse-index.json`, "utf8"));
+  // Verses with no correct recording yet have no file (src/data/verses-without-audio.json).
+  const without = new Set(JSON.parse(await readFile(`${root}/src/data/verses-without-audio.json`, "utf8")));
   const sizes = {};
-  for (const [reference] of index) sizes[reference] = (await stat(`${root}/public/audio/${reference}.mp3`)).size;
+  for (const [reference] of index) if (!without.has(reference)) sizes[reference] = (await stat(`${root}/public/audio/${reference}.mp3`)).size;
   return sizes;
 }
 

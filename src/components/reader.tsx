@@ -20,6 +20,7 @@ import { SaveStatus } from "@/components/save-status";
 import { useLearning } from "@/components/learning-provider";
 import { loadChapter, type GitaVerse } from "@/lib/gita-verses";
 import { VERSE_INDEX, indexOfReference } from "@/lib/verse-index";
+import { hasRecording } from "@/lib/verse-audio";
 import { AUDIO_TRANSPORT_EVENT } from "@/lib/audio-transport";
 
 const SHLOKA_BY_REFERENCE = new Map(SHLOKAS.map((s) => [s.reference, s]));
@@ -135,7 +136,7 @@ export default function Reader() {
       </StudyTools> : <p className="study-muted py-4 text-sm">Line practice and memorization tools are available for the selected 108 verses.</p>}
       {(storageError || syncStatus === "error" || !online) && <SaveStatus status={syncStatus} storageError={storageError} online={online} onRetry={retrySave} />}
     </div>
-    <AudioErrorBoundary><AudioPlayer audioSrc={`/audio/${current.reference}.mp3`} elementRef={audioRef} linePracticeActive={linePracticeActive} title={`Chapter ${current.chapter} · Verse ${current.reference.split(".")[1]}`} isFirst={readAll ? readFirst : isFirst} isLast={readAll ? readLast : isLast} audioAvailable={audioAvailable} setAudioAvailable={setAudioAvailable} onNext={() => navigate(1)} onPrev={() => navigate(-1)} /></AudioErrorBoundary>
+    <AudioErrorBoundary><AudioPlayer audioSrc={hasRecording(current.reference) ? `/audio/${current.reference}.mp3` : null} elementRef={audioRef} linePracticeActive={linePracticeActive} title={`Chapter ${current.chapter} · Verse ${current.reference.split(".")[1]}`} isFirst={readAll ? readFirst : isFirst} isLast={readAll ? readLast : isLast} audioAvailable={audioAvailable} setAudioAvailable={setAudioAvailable} onNext={() => navigate(1)} onPrev={() => navigate(-1)} /></AudioErrorBoundary>
     <Dialog open={confirmKnown} onOpenChange={setConfirmKnown}><DialogCard>
       <DialogHeader><DialogTitle>Mark verse {active.reference} as learned?</DialogTitle><DialogDescription>Use this shortcut for a verse you already know. It completes all four steps, adds tomorrow’s review, and opens the next verse.</DialogDescription></DialogHeader>
       <div className="flex flex-wrap gap-2"><button className="study-button" onClick={() => setConfirmKnown(false)}>Cancel</button><button className="study-button study-primary" onClick={() => { setConfirmKnown(false); markAsLearned(active.id); window.scrollTo({ top: 0 }); }}>Mark learned</button></div>
