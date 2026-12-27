@@ -8,11 +8,12 @@ import type { AppState } from "@/lib/constants";
 import { fullDone } from "@/lib/constants";
 import type { SyncMeta } from "@/lib/progress-store";
 
-export type RemoteSnapshot = { state: AppState; updatedAt: number };
+export type RemoteSnapshot<T = AppState> = { state: T; updatedAt: number };
 
-export type RemoteProgress = {
-  pull(uid: string): Promise<RemoteSnapshot | null>;
-  push(uid: string, snapshot: RemoteSnapshot): Promise<void>;
+/** A per-user cloud copy: progress, or the profile (favorites, name, line timings). */
+export type RemoteProgress<T = AppState> = {
+  pull(uid: string): Promise<RemoteSnapshot<T> | null>;
+  push(uid: string, snapshot: RemoteSnapshot<T>): Promise<void>;
 };
 
 const doneCount = (s: AppState) => Object.values(s.completed).filter((p) => fullDone(p)).length;
@@ -65,8 +66,8 @@ export function mergeProgress(local: AppState, remote: AppState): AppState {
   };
 }
 
-export type Decision = {
-  state: AppState;
+export type Decision<T = AppState> = {
+  state: T;
   updatedAt: number;
   /** Replace local state with `state`. */
   applyLocally: boolean;
@@ -74,13 +75,13 @@ export type Decision = {
   push: boolean;
 };
 
-export function reconcile(local: { state: AppState; meta: SyncMeta }, remote: RemoteSnapshot | null, now: number): Decision {
+export function reconcile<T = AppState>(local: { state: T; meta: SyncMeta }, remote: RemoteSnapshot<T> | null, now: number, merge: (local: T, remote: T) => T = mergeProgress as unknown as (local: T, remote: T) => T): Decision<T> {
   if (!remote) {
     return { state: local.state, updatedAt: local.meta.updatedAt || now, applyLocally: false, push: true };
   }
   if (!local.meta.linked) {
     // First sync of this device/account: merge, then publish the union.
-    return { state: mergeProgress(local.state, remote.state), updatedAt: now, applyLocally: true, push: true };
+    return { state: merge(local.state, remote.state), updatedAt: now, applyLocally: true, push: true };
   }
   if (remote.updatedAt > local.meta.updatedAt) {
     return { state: remote.state, updatedAt: remote.updatedAt, applyLocally: true, push: false };
@@ -91,12 +92,14 @@ export function reconcile(local: { state: AppState; meta: SyncMeta }, remote: Re
   return { state: local.state, updatedAt: local.meta.updatedAt, applyLocally: false, push: false };
 }
 
-export type ProgressSyncOptions = {
+export type ProgressSyncOptions<T = AppState> = {
   uid: string;
-  remote: RemoteProgress;
-  getLocal: () => { state: AppState; meta: SyncMeta };
+  remote: RemoteProgress<T>;
+  getLocal: () => { state: T; meta: SyncMeta };
   /** Replace local state and metadata with the reconciled result. */
-  apply: (state: AppState, meta: SyncMeta) => void;
+  apply: (state: T, meta: SyncMeta) => void;
+  /** How the first sync on a device combines the two copies (default: progress merge). */
+  merge?: (local: T, remote: T) => T;
   /** Update metadata only (after a successful push). */
   setMeta: (meta: SyncMeta) => void;
   debounceMs?: number;
@@ -104,7 +107,7 @@ export type ProgressSyncOptions = {
   onStatus?: (status: "pending" | "syncing" | "synced" | "error") => void;
 };
 
-export function createProgressSync(opts: ProgressSyncOptions) {
+export function createProgressSync<T = AppState>(opts: ProgressSyncOptions<T>) {
   const { uid, remote, getLocal, apply, setMeta } = opts;
   const debounceMs = opts.debounceMs ?? 1500;
   const now = opts.now ?? Date.now;
@@ -116,7 +119,7 @@ export function createProgressSync(opts: ProgressSyncOptions) {
   async function once() {
     const snapshot = await remote.pull(uid);
     if (disposed) return;
-    const d = reconcile(getLocal(), snapshot, now());
+    const d = reconcile(getLocal(), snapshot, now(), opts.merge);
     // After a merge/adopt, local holds the union, so the device counts as linked from here on.
     if (d.applyLocally) apply(d.state, { updatedAt: d.updatedAt, linked: true });
     if (d.push) {

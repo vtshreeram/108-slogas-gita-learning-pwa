@@ -14,13 +14,13 @@ function worker() {
   const handlers = new Map<string, (event: unknown) => void>();
   const cache = { match: vi.fn(), put: vi.fn(), addAll: vi.fn(), add: vi.fn() };
   const caches = { open: vi.fn(async () => cache), keys: vi.fn(async () => ["other-app", "gita-shell-v5", "gita-shell-__RELEASE__", "gita-audio-v3"]), delete: vi.fn() };
-  const self = { addEventListener: (type: string, fn: (event: unknown) => void) => handlers.set(type, fn), skipWaiting: vi.fn(), clients: { claim: vi.fn() }, location: { origin: "https://gita.test" } };
+  const self = { addEventListener: (type: string, fn: (event: unknown) => void) => handlers.set(type, fn), skipWaiting: vi.fn(), clients: { claim: vi.fn() }, location: { origin: "https://gita.test" }, registration: { showNotification: vi.fn() } };
   const fetch = vi.fn();
   const context = { self, caches, fetch, Response, Request, URL, AbortController, Blob, setTimeout, clearTimeout };
   const source = readFileSync("scripts/service-worker-template.js", "utf8")
     .replaceAll("__NEXT_BUILD_ID__", JSON.stringify(NEXT_BUILD_ID))
     .replaceAll("__REQUIRED_LAZY_ASSETS__", JSON.stringify(REQUIRED_LAZY_ASSETS));
-  const api = runInNewContext(source + "\n({ audioRange, serveAudio, cacheShell });", context);
+  const api = runInNewContext(source + "\n({ audioRange, serveAudio, cacheShell, reminderText, remindIfDue, REMINDER_CACHE, REMINDER_TAG });", context);
   const request = (url: string, navigation = false) => {
     const req = new Request(url);
     if (navigation) Object.defineProperty(req, "mode", { value: "navigate" });
@@ -270,3 +270,32 @@ describe("offline audio and app updates", () => {
     await expect(api.cacheShell()).rejects.toThrow();
   });
 });
+
+describe("daily reminder", () => {
+  const at = (iso: string) => new Date(`${iso}`);
+  const note = { enabled: true, hour: 19, due: 3, practicedDate: "2026-12-26" };
+  it("notifies once a day, from the chosen hour, only when the learner has not practised yet", () => {
+    const { api } = worker();
+    expect(api.reminderText(note, at("2026-12-27T18:59:00"))).toBeNull();
+    expect(api.reminderText(note, at("2026-12-27T19:05:00"))).toBe("3 verses are due for review");
+    expect(api.reminderText({ ...note, due: 1 }, at("2026-12-27T21:00:00"))).toBe("1 verse is due for review");
+    expect(api.reminderText({ ...note, due: 0 }, at("2026-12-27T21:00:00"))).toBe("A few quiet minutes with the Gita today?");
+    expect(api.reminderText({ ...note, practicedDate: "2026-12-27" }, at("2026-12-27T21:00:00"))).toBeNull();
+    expect(api.reminderText({ ...note, shownDate: "2026-12-27" }, at("2026-12-27T21:00:00"))).toBeNull();
+    expect(api.reminderText({ ...note, enabled: false }, at("2026-12-27T21:00:00"))).toBeNull();
+    expect(api.reminderText(null, at("2026-12-27T21:00:00"))).toBeNull();
+  });
+  it("shows the notification and remembers the day", async () => {
+    const { api, cache, self } = worker();
+    cache.match.mockResolvedValue(new Response(JSON.stringify(note)));
+    expect(await api.remindIfDue(at("2026-12-27T20:00:00"))).toBe(true);
+    expect(self.registration.showNotification).toHaveBeenCalledWith("Gita 108", expect.objectContaining({ body: "3 verses are due for review", tag: "gita-daily-reminder" }));
+    expect(JSON.parse(await cache.put.mock.calls[0][1].text())).toMatchObject({ shownDate: "2026-12-27" });
+  });
+  it("uses the same cache and tag as the app", async () => {
+    const { api } = worker();
+    const app = await import("../reminder");
+    expect([api.REMINDER_CACHE, api.REMINDER_TAG]).toEqual([app.REMINDER_CACHE, app.REMINDER_TAG]);
+  });
+});
+

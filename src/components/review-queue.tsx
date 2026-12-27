@@ -4,7 +4,7 @@ import { RecallRating, ReviewSchedule } from "@/lib/constants";
 import { Shloka } from "@/lib/shlokas";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogCard } from "./dialog-card";
-import { addDays } from "@/lib/learning-progress";
+import { addDays, nextInterval } from "@/lib/learning-progress";
 import { todayIso } from "@/lib/constants";
 
 export function ReviewQueue({ due, reviews, onRate, onJump, hideWhenEmpty = false }: { due: Shloka[]; reviews: Record<string, ReviewSchedule>; onRate: (id: string, rating: RecallRating) => void; onJump: (id: string) => void; hideWhenEmpty?: boolean }) {
@@ -17,7 +17,7 @@ export function ReviewQueue({ due, reviews, onRate, onJump, hideWhenEmpty = fals
   const nextDates = Object.values(reviews).map((r) => r.dueDate).filter((d) => d > todayIso()).sort();
   function rate(rating: RecallRating) {
     if (!active) return;
-    const interval = rating === "forgot" ? 0 : rating === "difficult" ? 1 : Math.min(365, Math.max(3, Math.round((reviews[active.id]?.intervalDays ?? 1) * 2.5)));
+    const interval = nextInterval(reviews[active.id]?.intervalDays, rating);
     onRate(active.id, rating); setRevealed(false);
     setMessage(`Verse ${active.reference}: ${interval === 0 ? "practise again today" : `next review ${addDays(todayIso(), interval)}`}.`);
     // A forgotten verse stays due, but other pending verses get their turn first.

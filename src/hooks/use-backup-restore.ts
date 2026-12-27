@@ -3,7 +3,7 @@ import { localDateIso } from "@/lib/constants";
 import { loadState, saveState } from "@/lib/learning-progress";
 import { mergeProgress } from "@/lib/progress-sync";
 import { localKV, progressStoreFor, touchMeta } from "@/lib/progress-store";
-import { PROFILE_STORAGE_KEY } from "./use-profile";
+import { PROFILE_STORAGE_KEY, readProfileMeta, writeProfileMeta } from "./use-profile";
 import { profileSchema } from "@/lib/schemas";
 import { createBackup, readBackup, mergeProfiles, LearningBackup } from "@/lib/backup";
 
@@ -60,6 +60,8 @@ export function useBackupRestore(uid: string | null) {
         localStorage.setItem(`${PROFILE_STORAGE_KEY}:${uid}`, JSON.stringify(nextProfile));
         saveState(store, next);
         store.writeMeta(touchMeta(oldMeta, Date.now()));
+        // The restored favorites are the newest edit, so cloud sync keeps them.
+        writeProfileMeta(uid, touchMeta(readProfileMeta(uid), Date.now()));
       } catch (e) {
         localStorage.setItem(`${PROFILE_STORAGE_KEY}:${uid}`, JSON.stringify(profile));
         saveState(store, current.state); store.writeMeta(oldMeta); throw e;

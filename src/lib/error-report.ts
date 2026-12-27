@@ -4,7 +4,7 @@
  * that shows up in the hosting logs. No third-party service, and no user id,
  * progress, query string or other personal data is ever included.
  */
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 export const ERROR_REPORT_ENDPOINT = "/api/client-errors";
 /** Per page load. A crash loop must not flood the logs or the learner's data plan. */
