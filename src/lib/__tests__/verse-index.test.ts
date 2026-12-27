@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { buildVerseIndex } from "../../../scripts/build-verse-index.mjs";
 import { SHLOKAS } from "../shlokas";
 import { VERSE_INDEX, VERSES_BY_CHAPTER, hasPurport, indexCovering, indexOfReference } from "../verse-index";
@@ -34,6 +35,15 @@ describe("verse index", () => {
     expect(hasPurport("1.1", "en")).toBe(true);
     expect(hasPurport("1.1", "ta")).toBe(true);
     expect(hasPurport("nope", "en")).toBe(false);
+  });
+
+  it("gives every verse its own recording (two identical files mean one verse plays another's audio)", () => {
+    const byHash = new Map<string, string[]>();
+    for (const v of VERSE_INDEX) {
+      const hash = createHash("sha256").update(readFileSync(join(process.cwd(), "public/audio", `${v.reference}.mp3`))).digest("hex");
+      byHash.set(hash, [...(byHash.get(hash) ?? []), v.reference]);
+    }
+    expect([...byHash.values()].filter((refs) => refs.length > 1)).toEqual([]);
   });
 
   it("ships no recording that no verse plays (pieces joined into a range file are removed)", () => {
