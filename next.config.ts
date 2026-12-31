@@ -16,7 +16,7 @@ const CSP = [
   "img-src 'self' data: blob: https://*.googleusercontent.com",
   "font-src 'self' data:",
   `media-src 'self' blob: ${audioOrigin}`.trim(),
-  `connect-src 'self' ${audioOrigin} https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com${preview}`.replace(/\s+/g, " "),
+  `connect-src 'self' ${audioOrigin} https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://apis.google.com${preview}`.replace(/\s+/g, " "),
   `frame-src https://*.firebaseapp.com https://accounts.google.com${preview}`,
   "worker-src 'self'",
   "manifest-src 'self'",

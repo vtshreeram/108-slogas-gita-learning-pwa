@@ -28,6 +28,9 @@ const NAMES: readonly [string, string][] = [
   ["Mokṣa Sannyāsa Yoga", "Liberation through renunciation"],
 ];
 
+/** "Sāṅkhya Yoga": a chapter's name. */
+export const chapterName = (chapter: number) => NAMES[chapter - 1]?.[0] ?? "";
+
 type Measured = { chapter: number; key: string; seconds: number; bytes: number };
 export function buildChapters(measured: readonly Measured[] = durations): ChapterAudio[] {
   return [...measured].sort((a, b) => a.chapter - b.chapter).flatMap((m) => {

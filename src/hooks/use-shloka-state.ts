@@ -113,7 +113,7 @@ export function useShlokaState(uid: string | null) {
   const prev = useCallback(() => update(progress.goPrev, { quiet: true }), [update]);
   const setContentMode = useCallback((m: AppState["contentMode"]) => update((s) => progress.setContentMode(s, m), { quiet: true }), [update]);
   const setActiveMode = useCallback((m: AppState["activeMode"]) => update((s) => progress.setActiveMode(s, m)), [update]);
-  const rateRecall = useCallback((id: string, rating: RecallRating) => update((s) => progress.rateRecall(s, id, rating)), [update]);
+  const rateRecall = useCallback((id: string, rating: RecallRating, starred = false) => update((s) => progress.rateRecall(s, id, rating, undefined, starred)), [update]);
   const retrySave = useCallback(() => {
     try {
       if (!storeRef.current) return;
