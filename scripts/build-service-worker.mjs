@@ -36,6 +36,7 @@ const requiredModules = [
   "app/profile/page.tsx -> @/components/profile-content",
   "app/chapters/page.tsx -> @/components/chapter-audios",
   "app/favorites/page.tsx -> @/components/favorites-content",
+  "app/favorites/practice/page.tsx -> @/components/favorite-practice",
   "components/guided-practice.tsx -> @/components/guided-practice-content",
   "components/reader.tsx -> @/components/study-panels",
 ];

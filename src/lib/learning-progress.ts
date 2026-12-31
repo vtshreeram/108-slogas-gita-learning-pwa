@@ -270,11 +270,12 @@ export const nextInterval = (lastIntervalDays: number | undefined, rating: Recal
   rating === "forgot" ? 0 : rating === "difficult" ? 1 : Math.min(365, Math.max(3, Math.round((lastIntervalDays ?? 1) * 2.5)));
 
 /**
- * Ratings apply to learned verses, and to starred verses outside the 108 (they have no learning loop,
- * so a star starts their review schedule). They never inflate new-verse daily totals.
+ * Ratings apply to learned verses, to starred verses outside the 108 (they have no learning loop, so a star
+ * starts their review schedule), and to a starred verse of the 108 practised from Favorites before it is
+ * learned (`starred`). They never inflate new-verse daily totals.
  */
-export function rateRecall(prev: AppState, id: string, rating: RecallRating, today = todayIso()): AppState {
-  if (!fullDone(prev.completed[id]) && !isExtraVerseId(id)) return prev;
+export function rateRecall(prev: AppState, id: string, rating: RecallRating, today = todayIso(), starred = false): AppState {
+  if (!fullDone(prev.completed[id]) && !isExtraVerseId(id) && !(starred && SHLOKAS.some((s) => s.id === id))) return prev;
   const intervalDays = nextInterval(prev.reviews[id]?.intervalDays, rating);
   return {
     ...recordPractice(prev, today),

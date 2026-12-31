@@ -4,8 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Headphones, Star } from "lucide-react";
-import { favoriteDueIds } from "@/lib/favorites";
-import { todayIso } from "@/lib/constants";
 import { SHLOKAS } from "@/lib/shlokas";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ShlokaCard } from "@/components/shloka-card";
@@ -34,7 +32,7 @@ const StudyPanels = dynamic(() => import("@/components/study-panels").then((m) =
 type NavStatus = { state: "idle" | "loading" | "error"; message?: string; retryIndex?: number };
 
 export default function Reader() {
-  const { learner, profile } = useLearning();
+  const { learner, profile, favoriteDue } = useLearning();
   const { ready, state, active, activeProgress, markStep, completeRecall, markAsLearned, undoLearnedForActive, goToShloka, next, prev, setContentMode, dailyGoal, learnedToday, dueReviews, rateRecall, isFirst, isLast, syncStatus, storageError, online, retrySave } = learner;
   const [readAll, setReadAll] = useState(false);
   const [readingVerse, setReadingVerse] = useState<GitaVerse | null>(null);
@@ -51,7 +49,7 @@ export default function Reader() {
   const readingIndex = indexOfReference(current.reference);
   const readFirst = readingIndex <= 0;
   const readLast = readingIndex >= VERSE_INDEX.length - 1;
-  const dueFavorites = favoriteDueIds(profile.profile.favorites, new Set(dueReviews.map((s) => s.id)), state.reviews, todayIso()).size;
+  const dueFavorites = favoriteDue.size;
 
   /** Read-all: open entry `index` of the 657. The 108 are already in the bundle; any other verse downloads only its own chapter. */
   const openVerse = useCallback(async (index: number) => {

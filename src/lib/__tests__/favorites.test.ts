@@ -3,7 +3,11 @@ import { SHLOKAS } from "../shlokas";
 import { VERSE_INDEX } from "../verse-index";
 import { profileSchema } from "../schemas";
 import { initialState, nextInterval, parseState, rateRecall } from "../learning-progress";
-import { MAX_FAVORITES, cleanFavorites, recallCue, favoriteDueIds, favoriteEntries, favoriteId, favoriteReference } from "../favorites";
+import {
+  MAX_FAVORITES, cleanFavorites, recallCue, favoriteDueIds, favoriteEntries, favoriteId, favoriteReference,
+  favoriteChapters, filterFavorites, favoritesPage, practiceQueue, startPractice, answerPractice, skipPractice, practiceDone, practiceProgress,
+  intervalLabel, practiceMinutes, withoutSpeaker,
+} from "../favorites";
 
 const gs = (reference: string) => SHLOKAS.find((s) => s.reference === reference)!.id;
 
@@ -39,6 +43,17 @@ describe("favourites", () => {
 
   it("hides a line behind its first word for recall", () => {
     expect(recallCue("  karmaṇy evādhikāras te")).toBe("karmaṇy …");
+    // Practice shows the first two words; a short line (a speaker line) shows whole.
+    expect(recallCue("mā karma-phala-hetur bhūr", 2)).toBe("mā karma-phala-hetur …");
+    expect(recallCue("śrī-bhagavān uvāca", 2)).toBe("śrī-bhagavān uvāca");
+    expect(recallCue("sarva-dharmān parityajya", 2)).toBe("sarva-dharmān …");
+    expect(recallCue("om", 2)).toBe("om");
+  });
+
+  it("drops a speaker line for one-line previews, in English and Tamil", () => {
+    expect(withoutSpeaker("Dhṛtarāṣṭra said: O Sañjaya, after assembling")).toBe("O Sañjaya, after assembling");
+    expect(withoutSpeaker("அர்ஜுனன் கூறினான்: ஜனார்தனனே")).toBe("ஜனார்தனனே");
+    expect(withoutSpeaker("You have a right to perform your prescribed duty")).toBe("You have a right to perform your prescribed duty");
   });
 });
 
@@ -62,6 +77,78 @@ describe("review schedule for starred verses", () => {
   });
   it("next review gaps", () => {
     expect([nextInterval(undefined, "forgot"), nextInterval(4, "difficult"), nextInterval(undefined, "easy"), nextInterval(4, "easy"), nextInterval(300, "easy")]).toEqual([0, 1, 3, 10, 365]);
+  });
+});
+
+describe("favorites list: chapter filter, groups and pages", () => {
+  const refs = ["1.1", "2.7", "2.11", "2.13", "2.47", "3.27", "18.66"];
+  const entries = favoriteEntries(refs.map(favoriteId), new Set([favoriteId("2.47"), favoriteId("18.66")]));
+
+  it("chips list starred chapters with counts and due counts", () => {
+    expect(favoriteChapters(entries)).toEqual([{ chapter: 1, count: 1, due: 0 }, { chapter: 2, count: 4, due: 1 }, { chapter: 3, count: 1, due: 0 }, { chapter: 18, count: 1, due: 1 }]);
+  });
+
+  it("filters to one chapter in reading order, and falls back to all when that chapter has no stars", () => {
+    expect(filterFavorites(entries, 2)).toMatchObject({ chapter: 2, entries: ["2.7", "2.11", "2.13", "2.47"].map((reference) => ({ reference })) });
+    const all = filterFavorites(entries, 9);
+    expect(all.chapter).toBeNull();
+    expect(all.entries.map((e) => e.reference)).toEqual(refs);
+  });
+
+  it("pages of 20 grouped by chapter; a chapter carried over is marked continued", () => {
+    const many = favoriteEntries(VERSE_INDEX.filter((v) => v.reference.startsWith("2.")).slice(0, 25).map((v) => favoriteId(v.reference)).concat(favoriteId("3.1")), new Set());
+    const { entries: ordered } = filterFavorites(many, null);
+    const p1 = favoritesPage(ordered, 1);
+    expect([p1.page, p1.pages, p1.from, p1.to, p1.total]).toEqual([1, 2, 1, 20, 26]);
+    expect(p1.groups.map((g) => [g.chapter, g.continued, g.entries.length])).toEqual([[2, false, 20]]);
+    const p2 = favoritesPage(ordered, 2);
+    expect(p2.groups.map((g) => [g.chapter, g.continued, g.entries.length])).toEqual([[2, true, 5], [3, false, 1]]);
+    expect(favoritesPage(ordered, 9).page).toBe(2);
+    expect(favoritesPage([], 1)).toMatchObject({ page: 1, pages: 1, from: 0, to: 0, groups: [] });
+  });
+});
+
+describe("favorites practice", () => {
+  const today = "2026-12-31";
+
+  it("practises due verses first, then the soonest reviews, at most 10", () => {
+    const ids = ["1.1", "2.7", "2.11", "2.13", "2.47", "18.66"].map(favoriteId);
+    const entries = favoriteEntries(ids, new Set([favoriteId("18.66"), favoriteId("2.47")]));
+    const reviews = { [favoriteId("1.1")]: { dueDate: "2027-01-09" }, [favoriteId("2.7")]: { dueDate: "2027-01-02" } };
+    expect(practiceQueue(entries, reviews).map((e) => e.reference)).toEqual(["2.47", "18.66", "2.11", "2.13", "2.7", "1.1"]);
+    expect(practiceQueue(entries, reviews, 3)).toHaveLength(3);
+    expect(practiceMinutes(7)).toBe(4);
+  });
+
+  it("forgot brings a verse back once at the end; the summary keeps first ratings, the schedule the last", () => {
+    let s = startPractice(["a", "b"]);
+    s = answerPractice(s, "forgot", 0);
+    expect(s.queue).toEqual(["a", "b", "a"]);
+    s = answerPractice(s, "easy", 3);
+    expect(practiceProgress(s)).toEqual({ total: 2, answered: 2 });
+    expect(practiceDone(s)).toBe(false);
+    s = answerPractice(s, "forgot", 0); // forgotten again: not repeated a second time
+    expect(s.queue).toEqual(["a", "b", "a"]);
+    expect(practiceDone(s)).toBe(true);
+    expect(s.first).toEqual({ a: "forgot", b: "easy" });
+    expect(s.results).toEqual([{ id: "b", rating: "easy", interval: 3 }, { id: "a", rating: "forgot", interval: 0 }]);
+    expect(practiceDone(skipPractice(startPractice(["x"])))).toBe(true);
+  });
+
+  it("rating buttons say when the verse returns", () => {
+    expect([0, 1, 3, 10].map(intervalLabel)).toEqual(["Again this session", "Tomorrow", "In 3 days", "In 10 days"]);
+  });
+
+  it("a starred verse of the 108 can be practised before it is learned, and then has its own schedule", () => {
+    const id = gs("2.47");
+    const s0 = initialState(today);
+    expect(rateRecall(s0, id, "easy", today)).toBe(s0); // the review queue still ignores it
+    const s1 = rateRecall(s0, id, "easy", today, true);
+    expect(s1.reviews[id]).toMatchObject({ dueDate: "2027-01-03", intervalDays: 3 });
+    // Unlearned and starred: due until practised, then on its date. Learned verses keep following the learning loop.
+    expect([...favoriteDueIds([id], new Set(), {}, today, new Set())]).toEqual([id]);
+    expect([...favoriteDueIds([id], new Set(), s1.reviews, today, new Set())]).toEqual([]);
+    expect([...favoriteDueIds([id], new Set(), {}, today, new Set([id]))]).toEqual([]);
   });
 });
 
